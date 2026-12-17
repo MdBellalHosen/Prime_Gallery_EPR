@@ -9,6 +9,7 @@ import { can, type Access, type Permission } from "./permissions";
 
 export type Actor = Access & {
   id: string;
+  sessionId: string;
   name: string;
   email: string;
   locale: ReturnType<typeof asLocale>;
@@ -27,6 +28,7 @@ export const getActor = cache(async (): Promise<Actor | null> => {
   if (!user) return null;
   return {
     id: user.id,
+    sessionId: session.session.id,
     name: user.name,
     email: user.email,
     locale: asLocale(user.locale),

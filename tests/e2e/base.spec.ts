@@ -155,7 +155,8 @@ test("a cashier sees no admin screens, and is logged out when access is turned o
   await cashier.context().close();
 
   await page.goto("/audit");
-  await expect(page.getByText(`Edited · Staff: ${CASHIER.name}`)).toBeVisible();
+  // The audit log is never emptied, so earlier runs may be listed too.
+  await expect(page.getByText(`Edited · Staff: ${CASHIER.name}`).first()).toBeVisible();
 });
 
 test("changing the password needs the current one and logs other computers out", async ({ page, browser }) => {
@@ -169,6 +170,9 @@ test("changing the password needs the current one and logs other computers out",
   await expect(page.getByText("This password is not correct.")).toBeVisible();
   await page.getByLabel("Current password").fill(OWNER.password);
   await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Password changed")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByText("Password changed")).toBeVisible();
   await other.goto("/");
   await expect(other).toHaveURL(/\/login$/);

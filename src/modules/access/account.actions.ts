@@ -1,5 +1,6 @@
 "use server";
 
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -89,20 +90,22 @@ export async function changePassword(input: { current: string; next: string }): 
   const request = await requestInfo();
   const key = `password:${actor.id}`;
   if (!(await registerAttempt(db, key, request.ip)).allowed) return fail("tooManyTries");
-  try {
-    await auth.api.changePassword({
-      body: { currentPassword: String(input.current), newPassword: next.data, revokeOtherSessions: true },
-      headers: await headers(),
-    });
-  } catch {
+  const login = { userId: actor.id, providerId: "credential" };
+  const account = await db.account.findFirst({ where: login });
+  if (!account?.password || !(await verifyPassword({ hash: account.password, password: String(input.current) })))
     return fail("checkForm", { current: "wrongPassword" });
-  }
   await clearAttempts(db, key, request.ip);
-  await writeAudit(db, actor, request, {
-    action: "password.change",
-    entity: "user",
-    entityId: actor.id,
-    label: actor.name,
+  const password = await hashPassword(next.data);
+  await db.$transaction(async (tx) => {
+    await tx.account.updateMany({ where: login, data: { password } });
+    // This computer keeps its login. A new one would send the user away from the page.
+    await tx.session.deleteMany({ where: { userId: actor.id, id: { not: actor.sessionId } } });
+    await writeAudit(tx, actor, request, {
+      action: "password.change",
+      entity: "user",
+      entityId: actor.id,
+      label: actor.name,
+    });
   });
   return { ok: true };
 }
