@@ -3,7 +3,7 @@
 import { Moon, Sun } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSyncExternalStore, useTransition } from "react";
-import type { Theme } from "@/i18n/config";
+import { COOKIE_MAX_AGE, THEME_COOKIE, type Theme } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 import { setLocale, setTheme } from "@/modules/access/account.actions";
 
@@ -26,7 +26,7 @@ export function LanguageSwitch() {
           type="button"
           lang={l}
           aria-pressed={locale === l}
-          onClick={() => start(() => setLocale(l))}
+          onClick={() => start(() => setLocale(l).catch(() => {}))}
           className={look(locale === l)}
         >
           {NAMES[l]}
@@ -58,21 +58,24 @@ const shown = () => {
 
 function useThemeSwitch(read: () => Theme) {
   const theme = useSyncExternalStore<Theme | null>(subscribe, read, () => null);
-  const [, start] = useTransition();
+  const [saving, start] = useTransition();
   const change = (next: Theme) => {
     document.documentElement.dataset.theme = next;
     listeners.forEach((l) => l());
-    start(() => setTheme(next));
+    // Kept on this device at once. A reload before the server answers must not lose the choice.
+    document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
+    // Without a connection the choice still holds on this device.
+    start(() => setTheme(next).catch(() => {}));
   };
-  return [theme, change] as const;
+  return [theme, change, saving] as const;
 }
 
 export function ThemeSwitch({ withSystem = false }: { withSystem?: boolean }) {
   const t = useTranslations("look");
-  const [theme, change] = useThemeSwitch(withSystem ? chosen : shown);
+  const [theme, change, saving] = useThemeSwitch(withSystem ? chosen : shown);
   const options = withSystem ? (["system", "light", "dark"] as const) : (["light", "dark"] as const);
   return (
-    <div role="group" aria-label={t("appearance")} className={track}>
+    <div role="group" aria-label={t("appearance")} aria-busy={saving} className={track}>
       {options.map((value) => (
         <button
           key={value}
