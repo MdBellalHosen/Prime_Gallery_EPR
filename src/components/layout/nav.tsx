@@ -1,12 +1,15 @@
 "use client";
 
 import {
+  Banknote,
   Boxes,
   ChartColumn,
   ClipboardList,
   Factory,
   Footprints,
   ListTree,
+  ReceiptText,
+  ScanBarcode,
   Settings,
   ShieldCheck,
   Trash2,
@@ -21,6 +24,9 @@ import { cn } from "@/lib/utils";
 
 const ITEMS = {
   dashboard: { href: "/", icon: ChartColumn },
+  pos: { href: "/pos", icon: ScanBarcode },
+  sales: { href: "/sales", icon: ReceiptText },
+  cash: { href: "/cash", icon: Banknote },
   shoes: { href: "/shoes", icon: Footprints },
   stock: { href: "/stock", icon: Boxes },
   purchases: { href: "/purchases", icon: Truck },
@@ -41,7 +47,7 @@ export function Nav({ shopName, items }: { shopName: string; items: NavKey[] }) 
   return (
     <nav
       aria-label={t("app.mainMenu")}
-      className="flex shrink-0 gap-1 overflow-x-auto bg-nav p-1.5 md:gap-1.5 text-on-nav-muted md:w-26 md:flex-col md:px-2.5 md:py-4"
+      className="flex shrink-0 print:hidden gap-1 overflow-x-auto bg-nav p-1.5 text-on-nav-muted md:sticky md:top-0 md:h-dvh md:w-26 md:flex-col md:overflow-x-visible md:overflow-y-auto md:px-2.5 md:py-4"
     >
       <div className="hidden flex-col items-center gap-1.5 pb-3.5 text-center leading-tight font-bold text-on-nav md:flex">
         <Logo />
@@ -56,7 +62,7 @@ export function Nav({ shopName, items }: { shopName: string; items: NavKey[] }) 
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-15 min-w-14 max-md:min-w-max max-md:px-2 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-center text-[13px] leading-tight font-medium text-inherit no-underline transition-colors hover:bg-nav-active hover:text-on-nav md:flex-none",
+              "flex min-h-15 min-w-14 md:min-h-13 max-md:min-w-max max-md:px-2 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-center text-[13px] leading-tight font-medium text-inherit no-underline transition-colors hover:bg-nav-active hover:text-on-nav md:flex-none",
               active && "bg-nav-active text-on-nav",
             )}
           >

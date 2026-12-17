@@ -4,7 +4,7 @@ import type { Tx } from "@/lib/db";
 import { NOT_PROMISED } from "@/modules/inventory/stock";
 import type { Candidate, TrashHandler } from "@/modules/system/trash";
 import { dues } from "./ledger";
-import { toPoisha } from "./math";
+import { toPoisha } from "@/lib/poisha";
 import { syncPayment, syncPurchase, syncReturn } from "./sync";
 
 const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });

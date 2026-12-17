@@ -11,7 +11,7 @@ export default async function NewRolePage() {
   return (
     <Page title={t("add")}>
       <RoleForm
-        role={{ id: null, nameEn: "", nameBn: "", permissions: [] }}
+        role={{ id: null, nameEn: "", nameBn: "", maxDiscount: 5, permissions: [] }}
         grantable={actor.isAdmin ? null : [...actor.permissions]}
         locked={false}
       />

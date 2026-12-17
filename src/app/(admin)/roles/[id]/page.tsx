@@ -19,7 +19,7 @@ export default async function EditRolePage({ params }: { params: Promise<{ id: s
   return (
     <Page title={t("editTitle", { name: (locale === "bn" && role.nameBn) || role.nameEn })}>
       <RoleForm
-        role={{ id, nameEn: role.nameEn, nameBn: role.nameBn ?? "", permissions }}
+        role={{ id, nameEn: role.nameEn, nameBn: role.nameBn ?? "", maxDiscount: role.maxDiscount, permissions }}
         grantable={actor.isAdmin ? null : [...actor.permissions]}
         locked={role.isAdmin}
       />

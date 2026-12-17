@@ -33,6 +33,7 @@ export default async function DashboardPage() {
     { key: "stepShop", href: "/settings", done: Boolean(shop.address && shop.phone), show: can(actor, "settings.manage") },
     { key: "stepStaff", href: "/staff", done: staff > 1, show: can(actor, "users.manage") },
     { key: "stepRoles", href: "/roles", done: roleEdits > 0, show: can(actor, "roles.manage") },
+    { key: "stepPin", href: "/account", done: actor.hasPin, show: can(actor, "discount.approve") },
   ] as const;
   const shown = steps.filter((s) => s.show);
 

@@ -76,6 +76,19 @@
   --animate-page: page 160ms var(--ease-box);
   --animate-settle: settle 240ms var(--ease-box) backwards;
   --animate-shake: shake 180ms linear;
+  --animate-flash: flash 450ms var(--ease-box);
+  --animate-lid: lid 420ms var(--ease-box) backwards;
+  --animate-tick: settle 240ms var(--ease-box) 320ms backwards;
+  @keyframes flash {
+    from {
+      background: color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+  }
+  @keyframes lid {
+    from {
+      transform: translateY(-34px) rotate(-14deg);
+    }
+  }
   @keyframes page {
     from {
       opacity: 0;
@@ -128,7 +141,29 @@
 #print-labels {
   display: none;
 }
+/* Off the screen, not hidden: its height decides how much paper is used. */
+#print-receipt {
+  position: fixed;
+  top: 0;
+  left: -200vw;
+}
 @media print {
+  /* Paper is white, also when the screen is dark (PRD UI-11). */
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  body:has(#print-receipt) > :not(#print-receipt) {
+    display: none !important;
+  }
+  #print-receipt {
+    position: static;
+    print-color-adjust: exact;
+  }
   body:has(#print-labels) > :not(#print-labels) {
     display: none !important;
   }

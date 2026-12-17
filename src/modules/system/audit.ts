@@ -15,13 +15,21 @@ export type AuditEntry = {
     | "receive.undo"
     | "order.close"
     | "move"
+    | "pin.change"
+    | "approve"
+    | "approve.refused"
+    | "void"
+    | "shift.open"
+    | "shift.close"
+    | "cash.in"
+    | "cash.out"
     | "update"
     | "password.change"
     | "password.reset"
     | "delete"
     | "restore"
     | "trash.empty";
-  entity: TrashEntity | "settings" | "session" | "trash" | "stock";
+  entity: TrashEntity | "settings" | "session" | "trash" | "stock" | "sale" | "shift" | "customer";
   entityId?: string;
   label?: string;
   before?: Prisma.InputJsonObject;

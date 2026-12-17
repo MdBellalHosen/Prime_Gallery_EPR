@@ -14,7 +14,7 @@ import { pageWindow, readSearch, type ListSearch } from "@/lib/paging";
 import { can } from "@/modules/access/permissions";
 import { requireActor } from "@/modules/access/session";
 import { buys, pays, seesDue, seesPurchases, seesSuppliers } from "@/modules/purchasing/access";
-import { fromPoisha, toPoisha } from "@/modules/purchasing/math";
+import { fromPoisha, toPoisha } from "@/lib/poisha";
 import type { Method } from "@/modules/purchasing/methods";
 import { PurchaseStatus } from "../../purchases/status";
 import { Due } from "../due";

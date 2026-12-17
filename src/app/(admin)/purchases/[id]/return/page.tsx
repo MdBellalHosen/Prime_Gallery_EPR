@@ -4,7 +4,7 @@ import { NoAccess, Page } from "@/components/layout/page";
 import { dayOf } from "@/lib/format";
 import { requireActor } from "@/modules/access/session";
 import { sendsBack } from "@/modules/purchasing/access";
-import { fromPoisha, toPoisha } from "@/modules/purchasing/math";
+import { fromPoisha, toPoisha } from "@/lib/poisha";
 import { billOf } from "@/modules/purchasing/sync";
 import { loadPurchase } from "@/modules/purchasing/view";
 import { ReturnForm, type ReturnShoe } from "./return-form";

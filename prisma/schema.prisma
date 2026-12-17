@@ -19,6 +19,8 @@ model User {
   active        Boolean   @default(true)
   locale        String    @default("en")
   theme         String    @default("system")
+  /// Hash of the PIN a manager types at the counter to approve something.
+  pinHash       String?   @map("pin_hash")
   roleId        String    @map("role_id")
   role          Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
   createdAt     DateTime  @default(now()) @map("created_at")
@@ -99,6 +101,8 @@ model Role {
   nameBn        String?          @map("name_bn")
   /// The Admin (Owner) role. It has every permission and cannot be changed.
   isAdmin       Boolean          @default(false) @map("is_admin")
+  /// Highest discount in % without asking a manager. Needs "discount.apply".
+  maxDiscount   Int              @default(5) @map("max_discount")
   createdAt     DateTime         @default(now()) @map("created_at")
   updatedAt     DateTime         @updatedAt @map("updated_at")
   deletedAt     DateTime?        @map("deleted_at")
@@ -125,17 +129,32 @@ model RolePermission {
 
 /// Exactly one row (id = 1).
 model ShopSettings {
-  id            Int      @id @default(1)
-  nameEn        String   @map("name_en")
-  nameBn        String?  @map("name_bn")
-  address       String?
-  phone         String?
-  receiptFooter String?  @map("receipt_footer")
-  receiptLocale String   @default("en") @map("receipt_locale")
+  id               Int      @id @default(1)
+  nameEn           String   @map("name_en")
+  nameBn           String?  @map("name_bn")
+  address          String?
+  phone            String?
+  receiptFooter    String?  @map("receipt_footer")
+  receiptLocale    String   @default("en") @map("receipt_locale")
   /// Barcode label size in millimetres.
-  labelWidth    Int      @default(50) @map("label_width")
-  labelHeight   Int      @default(25) @map("label_height")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  labelWidth       Int      @default(50) @map("label_width")
+  labelHeight      Int      @default(25) @map("label_height")
+  /// off, inside (part of the price) or top (added to the bill).
+  vatMode          String   @default("off") @map("vat_mode")
+  vatRate          Decimal  @default(0) @map("vat_rate") @db.Decimal(5, 2)
+  /// BIN, printed on the receipt.
+  vatNumber        String?  @map("vat_number")
+  /// How long a held bill keeps its pairs.
+  holdMinutes      Int      @default(30) @map("hold_minutes")
+  /// Left and right are compared before payment.
+  pairCheck        Boolean  @default(true) @map("pair_check")
+  paymentMethods   String[] @default(["cash", "bkash", "nagad", "rocket", "card", "bank"]) @map("payment_methods")
+  /// Methods that need a transaction ID.
+  referenceMethods String[] @default(["bkash", "nagad", "rocket", "card", "bank"]) @map("reference_methods")
+  /// 80, 58, A5 or A4
+  receiptPaper     String   @default("80") @map("receipt_paper")
+  autoPrint        Boolean  @default(true) @map("auto_print")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@map("settings")
 }
@@ -364,6 +383,7 @@ model Variant {
   balances        StockBalance[]
   movements       StockMovement[]
   purchaseLines   PurchaseLine[]
+  saleLines       SaleLine[]
 
   @@unique([articleColourId, sizeId])
   @@map("variants")
@@ -431,6 +451,9 @@ enum MovementType {
   supplierReturn
   transfer
   status
+  sale
+  void
+  hold
 
   @@map("movement_type")
 }
@@ -705,6 +728,207 @@ model SupplierEntry {
   @@index([supplierId, id])
   @@index([refId])
   @@map("supplier_ledger")
+}
+
+// ---------- Selling ----------
+
+/// Customers get their own screens with milestone M4. The counter only needs name and mobile.
+model Customer {
+  id        String     @id @default(cuid())
+  name      String
+  phone     String     @unique
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  deletedAt DateTime?  @map("deleted_at")
+  sales     Sale[]
+  held      HeldBill[]
+
+  @@map("customers")
+}
+
+/// A billing counter with one cash drawer. Its code is part of every invoice number.
+model Register {
+  id       String           @id @default(cuid())
+  code     String           @unique
+  shifts   Shift[]
+  counters InvoiceCounter[]
+
+  @@map("registers")
+}
+
+/// The last invoice number of a counter on one day. It only goes up, so a number is never used twice.
+model InvoiceCounter {
+  registerId String   @map("register_id")
+  register   Register @relation(fields: [registerId], references: [id], onDelete: Cascade)
+  day        DateTime @db.Date
+  last       Int
+
+  @@id([registerId, day])
+  @@map("invoice_counters")
+}
+
+/// From opening to counting one cash drawer.
+model Shift {
+  id             String         @id @default(cuid())
+  registerId     String         @map("register_id")
+  register       Register       @relation(fields: [registerId], references: [id], onDelete: Restrict)
+  openedAt       DateTime       @default(now()) @map("opened_at")
+  openedById     String         @map("opened_by_id")
+  openedByName   String         @map("opened_by_name")
+  openingCash    Decimal        @map("opening_cash") @db.Decimal(12, 2)
+  note           String?
+  closedAt       DateTime?      @map("closed_at")
+  closedByName   String?        @map("closed_by_name")
+  /// Notes counted by the cashier, for example {"1000": 12, "500": 3}.
+  notes          Json?
+  countedCash    Decimal?       @map("counted_cash") @db.Decimal(12, 2)
+  /// What should have been there at the moment of counting.
+  expectedCash   Decimal?       @map("expected_cash") @db.Decimal(12, 2)
+  differenceNote String?        @map("difference_note")
+  /// A bill of this shift was voided after it was counted (PRD ADM-07).
+  changedAfter   Boolean        @default(false) @map("changed_after")
+  sales          Sale[]
+  cash           CashMovement[]
+
+  @@index([openedAt])
+  @@map("shifts")
+}
+
+enum CashDirection {
+  in
+  out
+
+  @@map("cash_direction")
+}
+
+/// Cash put into the drawer or taken out, apart from sales.
+model CashMovement {
+  id        String        @id @default(cuid())
+  shiftId   String        @map("shift_id")
+  shift     Shift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  at        DateTime      @default(now())
+  direction CashDirection
+  amount    Decimal       @db.Decimal(12, 2)
+  reason    String
+  actorName String        @map("actor_name")
+
+  @@index([shiftId])
+  @@map("cash_movements")
+}
+
+enum SaleStatus {
+  completed
+  void
+
+  @@map("sale_status")
+}
+
+/// A paid bill. It is never changed: a void only marks it and writes the opposite movements.
+model Sale {
+  id              String        @id @default(cuid())
+  /// PG-R1-261217-0042
+  number          String        @unique
+  /// Made by the browser for one bill, so pressing Pay twice or a bad connection cannot sell twice.
+  key             String        @unique
+  shiftId         String        @map("shift_id")
+  shift           Shift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  at              DateTime      @default(now())
+  status          SaleStatus    @default(completed)
+  customerId      String?       @map("customer_id")
+  customer        Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  cashierId       String        @map("cashier_id")
+  cashierName     String        @map("cashier_name")
+  salespersonId   String?       @map("salesperson_id")
+  salespersonName String?       @map("salesperson_name")
+  pairs           Int
+  /// Price × pairs before any discount.
+  subtotal        Decimal       @db.Decimal(14, 2)
+  /// Discounts of the lines and of the bill together.
+  discount        Decimal       @db.Decimal(14, 2)
+  vatMode         String        @map("vat_mode")
+  vatRate         Decimal       @map("vat_rate") @db.Decimal(5, 2)
+  vat             Decimal       @db.Decimal(14, 2)
+  total           Decimal       @db.Decimal(14, 2)
+  /// Notes the customer handed over. The change is this minus the cash payment.
+  cashReceived    Decimal?      @map("cash_received") @db.Decimal(14, 2)
+  approvedByName  String?       @map("approved_by_name")
+  note            String?
+  prints          Int           @default(0)
+  voidedAt        DateTime?     @map("voided_at")
+  voidedByName    String?       @map("voided_by_name")
+  voidReason      String?       @map("void_reason")
+  lines           SaleLine[]
+  payments        SalePayment[]
+
+  @@index([at])
+  @@index([shiftId])
+  @@index([customerId])
+  @@map("sales")
+}
+
+/// Keeps names, price and cost, so old bills and old profit never change.
+model SaleLine {
+  id            String   @id @default(cuid())
+  saleId        String   @map("sale_id")
+  sale          Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  variantId     String?  @map("variant_id")
+  variant       Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  sort          Int
+  articleNumber String   @map("article_number")
+  nameEn        String   @map("name_en")
+  nameBn        String?  @map("name_bn")
+  colourEn      String   @map("colour_en")
+  colourBn      String?  @map("colour_bn")
+  sizeLabel     String   @map("size_label")
+  sku           String
+  pairs         Int
+  price         Decimal  @db.Decimal(12, 2)
+  /// Discount of this line alone.
+  discount      Decimal  @db.Decimal(14, 2)
+  /// Its part of the discount on the whole bill.
+  billDiscount  Decimal  @map("bill_discount") @db.Decimal(14, 2)
+  vat           Decimal  @db.Decimal(14, 2)
+  /// What the customer really paid for this line, with VAT.
+  total         Decimal  @db.Decimal(14, 2)
+  /// Average cost of one pair at that moment. Never sent to a browser without "cost.view".
+  unitCost      Decimal? @map("unit_cost") @db.Decimal(12, 2)
+
+  @@index([saleId])
+  @@index([variantId])
+  @@map("sale_lines")
+}
+
+model SalePayment {
+  id        String        @id @default(cuid())
+  saleId    String        @map("sale_id")
+  sale      Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  method    PaymentMethod
+  /// Without the change that was given back.
+  amount    Decimal       @db.Decimal(14, 2)
+  /// Transaction ID. Never a card number or a wallet PIN.
+  reference String?
+
+  @@index([saleId])
+  @@map("sale_payments")
+}
+
+/// A bill that waits. Its pairs are reserved until `heldUntil`, then they are free again but the bill stays.
+model HeldBill {
+  id         String    @id @default(cuid())
+  cart       Json
+  pairs      Int
+  total      Decimal   @db.Decimal(14, 2)
+  customerId String?   @map("customer_id")
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  note       String?
+  heldUntil  DateTime  @map("held_until")
+  released   Boolean   @default(false)
+  actorId    String    @map("actor_id")
+  actorName  String    @map("actor_name")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([released, heldUntil])
+  @@map("held_bills")
 }
 
 // ---------- System ----------

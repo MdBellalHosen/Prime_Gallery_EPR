@@ -2,15 +2,16 @@
 
 A web-based POS and ERP made for one kind of shop: a shoe showroom. It tracks every shoe by **article, colour, size and pair**, and runs sales, exchange, stock, buying, dues, cash and profit in one place.
 
-> **Status: in development.** Milestones **M0 Base**, **M1 Shoes** and **M2 Stock in** are ready. The full plan is in [PRD.md](./PRD.md).
+> **Status: in development.** Milestones **M0 Base**, **M1 Shoes**, **M2 Stock in** and **M3 Sell** are ready. The full plan is in [PRD.md](./PRD.md).
 
 | Milestone | State |
 |---|---|
 | M0 Base: login, staff, roles, English/Bangla, light/dark, Delete all, Trash, audit log | Ready |
 | M1 Shoes: articles, colour × size stock, size charts, photos, Excel import and export, barcode labels | Ready |
 | M2 Stock in: suppliers and dues, purchases, carton entry, returns, racks, stock movements, low stock | Ready |
-| M3 Sell: POS, Size Shelf, payments, receipt, cash shift | Next |
-| M4 to M7 | Planned |
+| M3 Sell: counter with the Size Shelf, barcode billing, payments, receipt, held bills, void, cash drawer | Ready |
+| M4 After sale: exchange, returns, customer dues, loyalty, Admin edit and delete of bills | Next |
+| M5 to M7 | Planned |
 
 ## Why not a normal POS?
 
@@ -151,6 +152,24 @@ pnpm dev
 
 Transport, discount and VAT are shared over the pairs, so the cost of a pair is the real one. After the first delivery only the Admin can edit or delete a purchase; stock, cost and due follow by themselves.
 
+### Selling shoes
+
+1. **Settings → Selling:** choose the payment methods, the receipt paper (80 mm, 58 mm, A5 or A4) and VAT.
+2. **Cash drawer → Open drawer:** count the cash and type it. Cash cannot be taken while the drawer is closed.
+3. **Sell:** scan the box, or find the shoe and choose its size on the Size Shelf. `derby 42` finds a shoe that has size 42. A sold-out size offers other colours and other shoes in the same size.
+4. **Pay:** type the cash received to see the change, or pay in two ways, such as cash and bKash. The receipt then prints.
+5. **Cash drawer → Count and close** in the evening. What should be there is shown only after the count.
+
+| Key | Does | Key | Does |
+|---|---|---|---|
+| F1 | Search | F4 | Pay |
+| F2 | Hold the bill | F6 | Discount |
+| F3 | Customer | F9 | Last receipt again |
+
+Each role has a discount limit (Roles → Edit). Above it, or below the lowest price of a shoe, a manager approves with a PIN, which is set in **My account**. The cashier never receives the cost or the lowest price. A held bill keeps its pairs for 30 minutes.
+
+In the print window choose the receipt printer, 100% scale and no headers or footers.
+
 ## Environment variables
 
 | Name | Needed | Meaning |
@@ -191,16 +210,18 @@ Prime_Gallery_EPR/
 ├── src/
 │   ├── app/
 │   │   ├── (auth)/login/   Login
-│   │   └── (admin)/        Dashboard, shoes, stock, purchases, suppliers, lists, staff, roles, trash, audit, settings, account
+│   │   └── (admin)/        Dashboard, sell, bills, cash drawer, shoes, stock, purchases, suppliers, lists, staff, roles, trash, audit, settings, account
 │   ├── components/
 │   │   ├── ui/             Buttons, fields, dialogs
 │   │   ├── layout/         Menu, top bar, language and theme switches
 │   │   └── data-list/      The shared list: search, select, Delete all, Undo
 │   ├── modules/            One folder per business area
 │   │   ├── access/         Login, staff, roles, permissions
+│   │   ├── cash/           Cash drawer, count, cash in and out
 │   │   ├── catalog/        Shoes, colours, sizes, lists, photos, import
 │   │   ├── inventory/      Stock balance, movements, racks, low stock
 │   │   ├── purchasing/     Suppliers, purchases, returns, payments, supplier ledger
+│   │   ├── selling/        Counter, bills, payments, held bills, receipt, void
 │   │   ├── shop/           Shop settings
 │   │   └── system/         Audit log, Trash
 │   ├── i18n/               Language settings
@@ -212,7 +233,7 @@ Prime_Gallery_EPR/
 └── README.md
 ```
 
-New areas (sales, customers, accounts) get their own folder in `src/modules/` with their milestone.
+New areas (exchange, accounts, reports) get their own folder in `src/modules/` with their milestone.
 
 ## Rules for developers
 
