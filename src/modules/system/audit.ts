@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { Tx } from "@/lib/db";
+import type { TrashEntity } from "./trash-rules";
 
 export type AuditActor = { id: string | null; name: string };
 
@@ -9,13 +10,14 @@ export type AuditEntry = {
     | "login.blocked"
     | "logout"
     | "create"
+    | "import"
     | "update"
     | "password.change"
     | "password.reset"
     | "delete"
     | "restore"
     | "trash.empty";
-  entity: "user" | "role" | "settings" | "session" | "trash";
+  entity: TrashEntity | "settings" | "session" | "trash";
   entityId?: string;
   label?: string;
   before?: Prisma.InputJsonObject;

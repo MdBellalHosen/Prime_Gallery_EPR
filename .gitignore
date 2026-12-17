@@ -41,6 +41,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# uploaded photos
+/data/
+
 # generated
 /src/generated/
 /test-results/
