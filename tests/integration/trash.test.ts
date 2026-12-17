@@ -86,8 +86,8 @@ describe.skipIf(!hasDatabase)("delete, Trash and restore", () => {
     const owner = actor(s.owner, "admin");
     await moveToTrash(db, owner, "user", [{ id: s.farida.id, label: "Farida" }]);
     await moveToTrash(db, owner, "role", [{ id: s.roles.accountant.id, label: "Accountant" }]);
-    expect(await purgeTrash(db, new Date(Date.now() - 1e6))).toBe(0);
-    expect(await purgeTrash(db, new Date())).toBe(2);
+    expect((await purgeTrash(db, new Date(Date.now() - 1e6))).count).toBe(0);
+    expect((await purgeTrash(db, new Date())).count).toBe(2);
   });
 
   it("never leaves the shop without an Admin, also when two Admins delete each other", async () => {

@@ -1,60 +1,52 @@
-import type { Prisma } from "@/generated/prisma/client";
 import type { Tx } from "@/lib/db";
-import { can, covers, type Access } from "@/modules/access/permissions";
+import { can, type Access } from "@/modules/access/permissions";
+import { roleTrash, userTrash } from "@/modules/access/trash";
+import { articleTrash, attributeTrash, brandTrash, categoryTrash, colourTrash, sizeChartTrash } from "@/modules/catalog/trash";
 import { MANAGE, TRASH_ENTITIES, type Plan, type Row, type Scope, type SkipReason, type TrashEntity } from "./trash-rules";
 
 export type TrashActor = Access & { id: string; name: string };
+export type Mark = { deletedAt: Date; deleteBatchId: string } | { deletedAt: null; deleteBatchId: null };
+/** `pairs` and `reason` are decided by the area that owns the table. */
+export type Candidate = Row & { reason: SkipReason | null; pairs?: number };
+export type TrashedRow = Row & { batchId: string; blocked: SkipReason | null };
 
-const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });
+/** Each area tells Trash how its own rows behave. */
+export type TrashHandler = {
+  /** Rows not in Trash that match, with the reason when one must stay. */
+  candidates(tx: Tx, actor: TrashActor, q: string, ids?: string[]): Promise<Candidate[]>;
+  /** Rows in Trash. */
+  trashed(tx: Tx, actor: TrashActor): Promise<TrashedRow[]>;
+  mark(tx: Tx, where: { id: { in: string[] }; deleteBatchId?: string }, data: Mark): Promise<unknown>;
+  /** Deletes for good. Rows that something still needs stay in Trash. Returns file keys to remove from disk. */
+  purge(tx: Tx, before: Date): Promise<{ count: number; files?: string[] }>;
+};
 
-export function userWhere(q: string): Prisma.UserWhereInput {
-  return {
-    deletedAt: null,
-    ...(q && { OR: [{ name: contains(q) }, { email: contains(q) }, { phone: contains(q) }] }),
-  };
-}
-
-export function roleWhere(q: string): Prisma.RoleWhereInput {
-  return { deletedAt: null, ...(q && { OR: [{ nameEn: contains(q) }, { nameBn: contains(q) }] }) };
-}
-
-const withPermissions = { role: { include: { permissions: true } } } as const;
-const access = (r: { isAdmin: boolean; permissions: { permission: string }[] }) => ({
-  isAdmin: r.isAdmin,
-  permissions: r.permissions.map((p) => p.permission),
-});
+const HANDLERS: Record<TrashEntity, TrashHandler> = {
+  user: userTrash,
+  role: roleTrash,
+  article: articleTrash,
+  category: categoryTrash,
+  brand: brandTrash,
+  colour: colourTrash,
+  sizeChart: sizeChartTrash,
+  material: attributeTrash("material"),
+  sole: attributeTrash("sole"),
+  occasion: attributeTrash("occasion"),
+  season: attributeTrash("season"),
+};
 
 /** Decides what a delete would do. It changes nothing. */
 export async function planDelete(tx: Tx, actor: TrashActor, entity: TrashEntity, scope: Scope): Promise<Plan> {
-  const pick = "ids" in scope ? { id: { in: scope.ids } } : {};
-  const q = "ids" in scope ? "" : scope.q;
-  const plan: Plan = { remove: [], skipped: [] };
-  const add = (row: Row, reason: SkipReason | null) =>
-    reason ? plan.skipped.push({ ...row, reason }) : plan.remove.push(row);
-
-  if (entity === "user") {
-    const users = await tx.user.findMany({
-      where: { AND: [userWhere(q), pick] },
-      include: withPermissions,
-      orderBy: { name: "asc" },
-    });
-    // Skipping yourself also protects the last Admin: only an Admin can delete an Admin.
-    for (const u of users)
-      add(
-        { id: u.id, label: u.name },
-        u.id === actor.id ? "self" : covers(actor, access(u.role)) ? null : "higherRole",
-      );
-  } else {
-    const roles = await tx.role.findMany({
-      where: { AND: [roleWhere(q), pick] },
-      include: { permissions: true, _count: { select: { users: { where: { deletedAt: null } } } } },
-      orderBy: { nameEn: "asc" },
-    });
-    for (const r of roles)
-      add(
-        { id: r.id, label: r.nameEn },
-        r.isAdmin ? "adminRole" : r._count.users ? "roleInUse" : covers(actor, access(r)) ? null : "higherRole",
-      );
+  const rows = await ("ids" in scope
+    ? HANDLERS[entity].candidates(tx, actor, "", scope.ids)
+    : HANDLERS[entity].candidates(tx, actor, scope.q));
+  const plan: Plan = { remove: [], skipped: [], pairs: 0 };
+  for (const { id, label, reason, pairs } of rows) {
+    if (reason) plan.skipped.push({ id, label, reason });
+    else {
+      plan.remove.push({ id, label });
+      plan.pairs += pairs ?? 0;
+    }
   }
   return plan;
 }
@@ -63,73 +55,78 @@ export async function moveToTrash(tx: Tx, actor: TrashActor, entity: TrashEntity
   const batch = await tx.deleteBatch.create({
     data: { entity, count: rows.length, actorId: actor.id, actorName: actor.name },
   });
-  const where = { id: { in: rows.map((r) => r.id) }, deletedAt: null };
-  const data = { deletedAt: new Date(), deleteBatchId: batch.id };
-  if (entity === "user") {
-    await tx.user.updateMany({ where, data });
-    await tx.session.deleteMany({ where: { userId: where.id } });
-  } else {
-    await tx.role.updateMany({ where, data });
-  }
+  await HANDLERS[entity].mark(tx, { id: { in: rows.map((r) => r.id) } }, { deletedAt: new Date(), deleteBatchId: batch.id });
   return batch;
 }
 
-export type TrashRow = Row & { entity: TrashEntity; blocked: SkipReason | null };
-export type TrashBatch = { id: string; entity: TrashEntity; at: Date; actorId: string; actorName: string; rows: TrashRow[] };
+export type TrashBatch = {
+  id: string;
+  entity: TrashEntity;
+  at: Date;
+  actorId: string;
+  actorName: string;
+  rows: TrashedRow[];
+};
 
 /** What is in Trash, limited to what this user may restore. Newest first. */
 export async function listTrash(tx: Tx, actor: TrashActor, only?: { batchId?: string; rowId?: string }) {
   const entities = TRASH_ENTITIES.filter((e) => can(actor, MANAGE[e]));
-  const inTrash = { deletedAt: { not: null }, ...(only?.rowId && { id: only.rowId }) };
+  const rows = new Map<string, TrashedRow[]>();
+  for (const entity of entities)
+    for (const row of await HANDLERS[entity].trashed(tx, actor)) {
+      if ((only?.batchId && row.batchId !== only.batchId) || (only?.rowId && row.id !== only.rowId)) continue;
+      rows.set(row.batchId, [...(rows.get(row.batchId) ?? []), row]);
+    }
   const batches = await tx.deleteBatch.findMany({
-    where: {
-      entity: { in: entities },
-      ...(only?.batchId && { id: only.batchId }),
-      OR: [{ users: { some: inTrash } }, { roles: { some: inTrash } }],
-    },
-    include: {
-      users: { where: inTrash, include: withPermissions, orderBy: { name: "asc" } },
-      roles: { where: inTrash, include: { permissions: true }, orderBy: { nameEn: "asc" } },
-    },
+    where: { id: { in: [...rows.keys()] } },
     orderBy: { createdAt: "desc" },
   });
-  return batches.map((b): TrashBatch => {
-    const entity = b.entity as TrashEntity;
-    const rows: TrashRow[] =
-      entity === "user"
-        ? b.users.map((u) => ({
-            id: u.id,
-            entity,
-            label: u.name,
-            blocked: !covers(actor, access(u.role)) ? "higherRole" : u.role.deletedAt ? "roleInTrash" : null,
-          }))
-        : b.roles.map((r) => ({
-            id: r.id,
-            entity,
-            label: r.nameEn,
-            blocked: covers(actor, access(r)) ? null : "higherRole",
-          }));
-    return { id: b.id, entity, at: b.createdAt, actorId: b.actorId, actorName: b.actorName, rows };
-  });
+  return batches.map(
+    (b): TrashBatch => ({
+      id: b.id,
+      entity: b.entity as TrashEntity,
+      at: b.createdAt,
+      actorId: b.actorId,
+      actorName: b.actorName,
+      rows: rows.get(b.id)!.sort((x, y) => x.label.localeCompare(y.label)),
+    }),
+  );
 }
 
 export async function restoreRows(tx: Tx, batch: TrashBatch) {
   const rows = batch.rows.filter((r) => !r.blocked);
-  const where = { id: { in: rows.map((r) => r.id) }, deleteBatchId: batch.id };
-  const data = { deletedAt: null, deleteBatchId: null };
-  if (batch.entity === "user") await tx.user.updateMany({ where, data });
-  else await tx.role.updateMany({ where, data });
-  const left = await (batch.entity === "user"
-    ? tx.user.count({ where: { deleteBatchId: batch.id } })
-    : tx.role.count({ where: { deleteBatchId: batch.id } }));
-  if (!left) await tx.deleteBatch.update({ where: { id: batch.id }, data: { restoredAt: new Date() } });
+  await HANDLERS[batch.entity].mark(
+    tx,
+    { id: { in: rows.map((r) => r.id) }, deleteBatchId: batch.id },
+    { deletedAt: null, deleteBatchId: null },
+  );
   return rows;
 }
 
-/** Permanent. Users go first, because a role cannot go while a user still points to it. */
+/**
+ * Permanent. Shoes go before the lists they use, and staff before their roles.
+ * Remove `files` from disk only after the transaction is saved.
+ */
 export async function purgeTrash(tx: Tx, before: Date) {
-  const where = { deletedAt: { lte: before } };
-  const users = await tx.user.deleteMany({ where });
-  const roles = await tx.role.deleteMany({ where: { ...where, isAdmin: false, users: { none: {} } } });
-  return users.count + roles.count;
+  const order: TrashEntity[] = [
+    "article",
+    "category",
+    "brand",
+    "colour",
+    "sizeChart",
+    "material",
+    "sole",
+    "occasion",
+    "season",
+    "user",
+    "role",
+  ];
+  let count = 0;
+  const files: string[] = [];
+  for (const entity of order) {
+    const gone = await HANDLERS[entity].purge(tx, before);
+    count += gone.count;
+    files.push(...(gone.files ?? []));
+  }
+  return { count, files };
 }

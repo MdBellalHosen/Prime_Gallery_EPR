@@ -124,6 +124,27 @@
   }
 }
 
+/* Printing labels: only the labels, one on each sticker. */
+#print-labels {
+  display: none;
+}
+@media print {
+  body:has(#print-labels) > :not(#print-labels) {
+    display: none !important;
+  }
+  #print-labels {
+    display: block;
+    print-color-adjust: exact;
+  }
+  #print-labels .label {
+    break-after: page;
+    break-inside: avoid;
+  }
+  #print-labels .label:last-child {
+    break-after: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

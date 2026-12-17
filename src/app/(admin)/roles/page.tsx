@@ -9,7 +9,7 @@ import { formatNumber } from "@/lib/format";
 import { pageWindow, readSearch, type ListSearch } from "@/lib/paging";
 import { ALL_PERMISSIONS, can } from "@/modules/access/permissions";
 import { requireActor } from "@/modules/access/session";
-import { roleWhere } from "@/modules/system/trash";
+import { roleWhere } from "@/modules/access/trash";
 
 export default async function RolesPage({ searchParams }: { searchParams: ListSearch }) {
   const actor = await requireActor();

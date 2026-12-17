@@ -666,7 +666,7 @@ All screens exist in light English and dark Bangla, and each can be switched. Cu
 | Database | PostgreSQL + Prisma |
 | Login | Better Auth, role permissions checked on the server |
 | Language / mode | next-intl with `en.json` and `bn.json`; CSS `light-dark()`; both saved on the user and in a cookie |
-| Files | S3-compatible storage (for example Cloudflare R2) |
+| Files | A folder on the server (`UPLOAD_DIR`), part of the daily backup. S3-compatible storage can replace it when there is more than one server |
 | Charts / tables | Recharts / TanStack Table |
 | Tests | Vitest, Playwright |
 | Run | Docker Compose, Nginx, HTTPS, on one VPS |

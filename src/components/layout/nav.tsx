@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, ClipboardList, Settings, ShieldCheck, Trash2, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, ClipboardList, Footprints, ListTree, Settings, ShieldCheck, Trash2, Users, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 
 const ITEMS = {
   dashboard: { href: "/", icon: ChartColumn },
+  shoes: { href: "/shoes", icon: Footprints },
+  lists: { href: "/lists", icon: ListTree },
   staff: { href: "/staff", icon: Users },
   roles: { href: "/roles", icon: ShieldCheck },
   trash: { href: "/trash", icon: Trash2 },

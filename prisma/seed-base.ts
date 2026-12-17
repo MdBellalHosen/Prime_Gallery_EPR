@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { DEFAULT_ROLES } from "@/modules/access/permissions";
+import { seedCatalogue } from "@/modules/catalog/seed";
 import { DEFAULT_SHOP } from "@/modules/shop/settings";
 
 /** Safe to run again: it only adds what is missing and never overwrites the shop's own changes. */
@@ -12,4 +13,5 @@ export async function seedBase(db: PrismaClient) {
         data: { ...role, permissions: { create: permissions.map((permission) => ({ permission })) } },
       });
   }
+  await seedCatalogue(db);
 }
