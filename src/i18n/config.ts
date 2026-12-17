@@ -5,6 +5,7 @@ export type Theme = (typeof THEMES)[number];
 
 export const LOCALE_COOKIE = "pg_locale";
 export const THEME_COOKIE = "pg_theme";
+export const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 export function asLocale(value: unknown): Locale {
   return LOCALES.includes(value as Locale) ? (value as Locale) : "en";

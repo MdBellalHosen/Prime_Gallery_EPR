@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { asLocale, asTheme, LOCALE_COOKIE, THEME_COOKIE } from "@/i18n/config";
+import { asLocale, asTheme, COOKIE_MAX_AGE, LOCALE_COOKIE, THEME_COOKIE } from "@/i18n/config";
 import { db } from "@/lib/db";
 import { normalizePhone } from "@/lib/format";
 import { writeAudit } from "@/modules/system/audit";
@@ -13,11 +13,9 @@ import { auth, PASSWORD_MAX, PASSWORD_MIN } from "./auth";
 import { clearAttempts, registerAttempt } from "./login-limit";
 import { getActor, requestInfo } from "./session";
 
-const YEAR = 60 * 60 * 24 * 365;
-
 async function remember(name: string, value: string) {
   (await cookies()).set(name, value, {
-    maxAge: YEAR,
+    maxAge: COOKIE_MAX_AGE,
     sameSite: "lax",
     path: "/",
     secure: process.env.BETTER_AUTH_URL?.startsWith("https://"),
