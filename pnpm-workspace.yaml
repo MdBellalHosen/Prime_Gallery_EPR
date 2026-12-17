@@ -1,0 +1,9 @@
+# These packages work without their install scripts.
+ignoredBuiltDependencies:
+  - "@parcel/watcher"
+  - "@prisma/engines"
+  - "@swc/core"
+  - esbuild
+  - prisma
+  - sharp
+  - unrs-resolver
