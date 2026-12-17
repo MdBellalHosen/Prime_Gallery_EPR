@@ -56,6 +56,18 @@ export function formatDateTime(date: Date, locale: Locale) {
   return `${formatDate(date, locale)}, ${formatTime(date, locale)}`;
 }
 
+/** 2026-12-17 in Dhaka, for date boxes. */
+export function dayOf(date: Date) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(date);
+}
+
+/** A date box sends 2026-12-17. Returns null when it is not a real day, or after tomorrow. */
+export function parseDay(value: string) {
+  if (!/^20\d\d-\d\d-\d\d$/.test(value)) return null;
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value) && day.getTime() < Date.now() + 2 * 86_400_000 ? day : null;
+}
+
 /** Accepts +880 1712-345678, ০১৭১২৩৪৫৬৭৮ and similar. Returns 01712345678, or null. */
 export function normalizePhone(value: string) {
   const digits = toLatinDigits(value)

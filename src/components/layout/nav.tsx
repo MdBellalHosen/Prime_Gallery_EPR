@@ -1,6 +1,19 @@
 "use client";
 
-import { ChartColumn, ClipboardList, Footprints, ListTree, Settings, ShieldCheck, Trash2, Users, type LucideIcon } from "lucide-react";
+import {
+  Boxes,
+  ChartColumn,
+  ClipboardList,
+  Factory,
+  Footprints,
+  ListTree,
+  Settings,
+  ShieldCheck,
+  Trash2,
+  Truck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,6 +22,9 @@ import { cn } from "@/lib/utils";
 const ITEMS = {
   dashboard: { href: "/", icon: ChartColumn },
   shoes: { href: "/shoes", icon: Footprints },
+  stock: { href: "/stock", icon: Boxes },
+  purchases: { href: "/purchases", icon: Truck },
+  suppliers: { href: "/suppliers", icon: Factory },
   lists: { href: "/lists", icon: ListTree },
   staff: { href: "/staff", icon: Users },
   roles: { href: "/roles", icon: ShieldCheck },
@@ -40,7 +56,7 @@ export function Nav({ shopName, items }: { shopName: string; items: NavKey[] }) 
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-15 min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-center text-[13px] leading-tight font-medium text-inherit no-underline transition-colors hover:bg-nav-active hover:text-on-nav md:flex-none",
+              "flex min-h-15 min-w-14 max-md:min-w-max max-md:px-2 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-center text-[13px] leading-tight font-medium text-inherit no-underline transition-colors hover:bg-nav-active hover:text-on-nav md:flex-none",
               active && "bg-nav-active text-on-nav",
             )}
           >

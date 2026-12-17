@@ -10,9 +10,12 @@ import { can, type Permission } from "@/modules/access/permissions";
 import { requireActor } from "@/modules/access/session";
 import { getShop } from "@/modules/shop/settings";
 
-const NAV: [NavKey, Permission | null][] = [
+const NAV: [NavKey, Permission | Permission[] | null][] = [
   ["dashboard", null],
   ["shoes", "products.manage"],
+  ["stock", "inventory.manage"],
+  ["purchases", ["suppliers.manage", "inventory.manage"]],
+  ["suppliers", ["suppliers.manage", "ledgers.manage"]],
   ["lists", "products.manage"],
   ["staff", "users.manage"],
   ["roles", "roles.manage"],
@@ -24,7 +27,7 @@ const NAV: [NavKey, Permission | null][] = [
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const actor = await requireActor();
   const [t, locale, shop] = await Promise.all([getTranslations(), getLocale(), getShop()]);
-  const items = NAV.filter(([, permission]) => !permission || can(actor, permission)).map(([key]) => key);
+  const items = NAV.filter(([, permission]) => !permission || [permission].flat().some((p) => can(actor, p))).map(([key]) => key);
   const roleName = (locale === "bn" && actor.role.nameBn) || actor.role.nameEn;
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">

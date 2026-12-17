@@ -10,13 +10,13 @@ const inTrash = { deletedAt: { not: null } };
 const old = (before: Date) => ({ deletedAt: { lte: before } });
 const live = { deletedAt: null };
 
-/** Finds a shoe by either name, number, brand, category, SKU or barcode (PRD UI-08). */
 /** From the start of the name: "men" must not find Women, because Delete all uses the same search. */
 const mainNamed = (q: string): Prisma.CategoryWhereInput => ({
   parentId: null,
   OR: [{ nameEn: { startsWith: q, mode: "insensitive" } }, { nameBn: { startsWith: q } }],
 });
 
+/** Finds a shoe by either name, number, brand, category, SKU or barcode (PRD UI-08). */
 export function articleWhere(q: string): Prisma.ArticleWhereInput {
   return {
     ...live,
@@ -78,7 +78,7 @@ export const articleTrash: TrashHandler = {
     return articles.map((a): Candidate => {
       const stock = pairs.get(a.id) ?? 0;
       // The Admin may delete a shoe together with its stock. Others clear the stock first (PRD 6.17).
-      return { id: a.id, label: `${a.nameEn} (${a.number})`, pairs: stock, reason: stock && !actor.isAdmin ? "hasStock" : null };
+      return { id: a.id, label: `${a.nameEn} (${a.number})`, effects: { stockOut: stock }, reason: stock && !actor.isAdmin ? "hasStock" : null };
     });
   },
   async trashed(tx) {
@@ -187,6 +187,21 @@ export const sizeChartTrash: TrashHandler = {
   },
   mark: (tx, where, data) => tx.sizeChart.updateMany({ where, data }),
   purge: (tx, before) => tx.sizeChart.deleteMany({ where: { ...old(before), articles: { none: {} } } }),
+};
+
+export const sizeRunWhere = (q: string): Prisma.SizeRunWhereInput => ({ ...live, ...byName(q) });
+
+export const sizeRunTrash: TrashHandler = {
+  async candidates(tx, _actor, q, ids) {
+    const rows = await tx.sizeRun.findMany({ where: { AND: [sizeRunWhere(q), only(ids)] }, orderBy: { nameEn: "asc" } });
+    return rows.map((r) => ({ id: r.id, label: r.nameEn, reason: null }));
+  },
+  async trashed(tx) {
+    const rows = await tx.sizeRun.findMany({ where: inTrash });
+    return rows.map((r) => ({ id: r.id, label: r.nameEn, batchId: r.deleteBatchId!, blocked: null }));
+  },
+  mark: (tx, where, data) => tx.sizeRun.updateMany({ where, data }),
+  purge: (tx, before) => tx.sizeRun.deleteMany({ where: old(before) }),
 };
 
 export const attributeTrash = (kind: AttributeKind): TrashHandler => {

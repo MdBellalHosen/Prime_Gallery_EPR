@@ -3,13 +3,13 @@
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { ListItemDialog, type ListItem } from "@/components/list-item-dialog";
+import { ListItemDialog, type ChartOption, type ListItem } from "@/components/list-item-dialog";
 import { Button } from "@/components/ui/button";
 import type { ListEntity } from "@/modules/catalog/list-kinds";
 
-type Props = { entity: ListEntity; item?: ListItem; name?: string; parents?: { id: string; name: string }[] };
+type Props = { entity: ListEntity; item?: ListItem; name?: string; parents?: { id: string; name: string }[]; charts?: ChartOption[] };
 
-export function ListItemButton({ entity, item, name, parents }: Props) {
+export function ListItemButton({ entity, item, name, parents, charts }: Props) {
   const t = useTranslations("lists");
   const tl = useTranslations("list");
   const [open, setOpen] = useState(false);
@@ -26,7 +26,14 @@ export function ListItemButton({ entity, item, name, parents }: Props) {
         </Button>
       )}
       {open && (
-        <ListItemDialog entity={entity} item={item} parents={parents} onClose={() => setOpen(false)} onSaved={() => setOpen(false)} />
+        <ListItemDialog
+          entity={entity}
+          item={item}
+          parents={parents}
+          charts={charts}
+          onClose={() => setOpen(false)}
+          onSaved={() => setOpen(false)}
+        />
       )}
     </>
   );

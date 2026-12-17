@@ -1,4 +1,4 @@
-import { Copy, Printer } from "lucide-react";
+import { Boxes, Copy, Printer } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { nameOf } from "@/lib/names";
 import { can } from "@/modules/access/permissions";
 import { requireActor } from "@/modules/access/session";
+import { categoryLevel } from "@/modules/inventory/low";
 import { formLists } from "../form-data";
 import { ShoeForm, type ShoeValues } from "../shoe-form";
 import { CodesForm } from "./codes-form";
@@ -20,6 +21,7 @@ export default async function ShoePage({ params }: { params: Promise<{ id: strin
   const article = await db.article.findUnique({
     where: { id, deletedAt: null },
     include: {
+      category: { include: { parent: true } },
       colours: {
         orderBy: { sort: "asc" },
         include: {
@@ -36,7 +38,7 @@ export default async function ShoePage({ params }: { params: Promise<{ id: strin
     getLocale(),
     formLists(actor, { colours: article.colours.map((c) => c.colourId), chart: article.sizeChartId }),
   ]);
-  const text = (value: { toString(): string } | string | null) => value?.toString() ?? "";
+  const text = (value: { toString(): string } | null) => value?.toString() ?? "";
   const variants = article.colours.flatMap((c) => c.variants.map((v) => ({ ...v, colour: c.colour })));
   const pairs = (v: (typeof variants)[number]) => v.balances.reduce((sum, b) => sum + b.pairs, 0);
 
@@ -72,6 +74,12 @@ export default async function ShoePage({ params }: { params: Promise<{ id: strin
       intro={article.number}
       actions={
         <>
+          {can(actor, "inventory.manage") && (
+            <Link href={`/stock/${id}`} className={buttonVariants()}>
+              <Boxes size={18} aria-hidden />
+              {t("stockPage")}
+            </Link>
+          )}
           <Link href={`/shoes/new?copy=${id}`} className={buttonVariants()}>
             <Copy size={18} aria-hidden />
             {t("copy")}
@@ -105,7 +113,8 @@ export default async function ShoePage({ params }: { params: Promise<{ id: strin
           sku: v.sku,
           barcode: v.barcode,
           salePrice: text(v.salePrice),
-          reorderLevel: String(v.reorderLevel),
+          reorderLevel: text(v.reorderLevel),
+          level: categoryLevel(article.category),
         }))}
       />
       <ShoeForm lists={lists} shoe={shoe} />

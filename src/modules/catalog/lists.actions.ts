@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db, type Tx } from "@/lib/db";
 import { toLatinDigits } from "@/lib/format";
+import { parsePairs } from "@/lib/money";
 import { actorWith, requestInfo } from "@/modules/access/session";
 import { changed, writeAudit } from "@/modules/system/audit";
 import { fail, type ErrorKey, type Result } from "@/modules/system/result";
@@ -16,6 +17,11 @@ const input = z.object({
   nameEn: z.string().trim().min(1).max(60),
   nameBn: z.string().trim().max(60),
   parentId: z.string().max(40).optional(),
+  /** Low-stock level of a category. */
+  level: z.string().max(10).optional(),
+  /** Carton set: the size chart, and the pairs of each size. */
+  chartId: z.string().max(40).optional(),
+  carton: z.array(z.object({ sizeId: z.string().max(40), pairs: z.string().max(10) })).max(60).optional(),
   code: z.string().max(10).optional(),
   hex: z.string().max(7).optional(),
   sizes: z
@@ -61,8 +67,10 @@ async function saveCategory(tx: Tx, id: string | null, v: Input): Promise<Saved>
   // Two levels only. A main category with sub-categories cannot move under another one.
   if (id && parentId && (await tx.category.count({ where: { parentId: id } }))) throw new FieldError("parentId", "hasSubCategories");
   refuse(await tx.category.findFirst({ where: { id: not(id), parentId, nameEn: same(v.nameEn) } }));
-  const data = { nameEn: v.nameEn, nameBn: v.nameBn || null, parentId };
-  const after = { nameEn: data.nameEn, nameBn: data.nameBn, parent: parent?.nameEn ?? null };
+  const level = toLatinDigits(v.level ?? "").trim();
+  if (!/^\d{0,4}$/.test(level)) throw new FieldError("level", "pairsInvalid");
+  const data = { nameEn: v.nameEn, nameBn: v.nameBn || null, parentId, reorderLevel: level ? Number(level) : null };
+  const after = { nameEn: data.nameEn, nameBn: data.nameBn, parent: parent?.nameEn ?? null, reorderLevel: data.reorderLevel };
   if (!id) {
     const last = await tx.category.aggregate({ where: { parentId }, _max: { sort: true } });
     return { id: (await tx.category.create({ data: { ...data, sort: (last._max.sort ?? -1) + 1 } })).id, after };
@@ -70,7 +78,7 @@ async function saveCategory(tx: Tx, id: string | null, v: Input): Promise<Saved>
   const old = await tx.category.findUnique({ where: { id, deletedAt: null }, include: { parent: true } });
   if (!old) throw missing();
   await tx.category.update({ where: { id }, data });
-  return { id, before: { nameEn: old.nameEn, nameBn: old.nameBn, parent: old.parent?.nameEn ?? null }, after };
+  return { id, before: { nameEn: old.nameEn, nameBn: old.nameBn, parent: old.parent?.nameEn ?? null, reorderLevel: old.reorderLevel }, after };
 }
 
 async function saveColour(tx: Tx, id: string | null, v: Input): Promise<Saved> {
@@ -130,6 +138,31 @@ async function saveSizeChart(tx: Tx, id: string | null, v: Input): Promise<Saved
   return { id, before: { nameEn: old.nameEn, nameBn: old.nameBn, sizes: old.sizes.map((s) => s.label) }, after };
 }
 
+async function saveSizeRun(tx: Tx, id: string | null, v: Input): Promise<Saved> {
+  refuse(await tx.sizeRun.findFirst({ where: { id: not(id), nameEn: same(v.nameEn) } }));
+  const old = id ? await tx.sizeRun.findUnique({ where: { id, deletedAt: null }, include: { chart: true, lines: { include: { size: true } } } }) : null;
+  if (id && !old) throw missing();
+  const chart = await tx.sizeChart.findUnique({
+    where: { id: v.chartId || "-", ...(v.chartId !== old?.chartId && { deletedAt: null }) },
+    include: { sizes: { orderBy: { sort: "asc" } } },
+  });
+  if (!chart) throw new FieldError("chartId", "required");
+  const lines = chart.sizes.flatMap((s) => {
+    const pairs = parsePairs(v.carton?.find((c) => c.sizeId === s.id)?.pairs ?? "");
+    if (pairs === null || pairs > 999) throw new FieldError("carton", "pairsInvalid");
+    return pairs ? [{ sizeId: s.id, pairs, label: s.label }] : [];
+  });
+  if (!lines.length) throw new FieldError("carton", "cartonEmpty");
+  const text = (list: { label: string; pairs: number }[]) => list.map((l) => `${l.label}×${l.pairs}`).join(", ");
+  const data = { nameEn: v.nameEn, nameBn: v.nameBn || null, chartId: chart.id };
+  const create = lines.map(({ sizeId, pairs }) => ({ sizeId, pairs }));
+  const after = { nameEn: data.nameEn, nameBn: data.nameBn, chart: chart.nameEn, carton: text(lines) };
+  if (!old) return { id: (await tx.sizeRun.create({ data: { ...data, lines: { create } } })).id, after };
+  await tx.sizeRun.update({ where: { id: old.id }, data: { ...data, lines: { deleteMany: {}, create } } });
+  const was = old.lines.sort((a, b) => a.size.sort - b.size.sort).map((l) => ({ label: l.size.label, pairs: l.pairs }));
+  return { id: old.id, before: { nameEn: old.nameEn, nameBn: old.nameBn, chart: old.chart.nameEn, carton: text(was) }, after };
+}
+
 async function saveAttribute(tx: Tx, kind: "material" | "sole" | "occasion" | "season", id: string | null, v: Input): Promise<Saved> {
   refuse(await tx.attribute.findFirst({ where: { id: not(id), kind, nameEn: same(v.nameEn) } }));
   const data = { nameEn: v.nameEn, nameBn: v.nameBn || null };
@@ -152,7 +185,7 @@ export async function saveListItem(entity: ListEntity, id: string | null, raw: L
     const saved = await db.$transaction(async (tx) => {
       const result = isAttribute(entity)
         ? await saveAttribute(tx, entity, id, v)
-        : await { brand: saveBrand, category: saveCategory, colour: saveColour, sizeChart: saveSizeChart }[entity](tx, id, v);
+        : await { brand: saveBrand, category: saveCategory, colour: saveColour, sizeChart: saveSizeChart, sizeRun: saveSizeRun }[entity](tx, id, v);
       const diff = result.before ? changed(result.before, result.after) : { after: result.after };
       if (diff)
         await writeAudit(tx, actor, request, {

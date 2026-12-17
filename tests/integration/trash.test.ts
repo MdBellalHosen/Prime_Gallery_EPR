@@ -66,7 +66,7 @@ describe.skipIf(!hasDatabase)("delete, Trash and restore", () => {
 
     const [batch] = await listTrash(db, owner);
     expect(names(batch.rows)).toEqual(["Rakib", "Sumon"]);
-    await restoreRows(db, batch);
+    await restoreRows(db, owner, batch);
     expect(await db.user.count({ where: { deletedAt: null } })).toBe(5);
     expect(await listTrash(db, owner)).toEqual([]);
   });
@@ -78,7 +78,7 @@ describe.skipIf(!hasDatabase)("delete, Trash and restore", () => {
     await moveToTrash(db, owner, "role", [{ id: s.roles.accountant.id, label: "Accountant" }]);
     const users = (await listTrash(db, owner)).find((b) => b.entity === "user")!;
     expect(users.rows[0].blocked).toBe("roleInTrash");
-    expect(await restoreRows(db, users)).toEqual([]);
+    expect(await restoreRows(db, owner, users)).toEqual([]);
   });
 
   it("removes only old rows for good, users before their role", async () => {

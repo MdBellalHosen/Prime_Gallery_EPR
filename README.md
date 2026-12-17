@@ -2,14 +2,15 @@
 
 A web-based POS and ERP made for one kind of shop: a shoe showroom. It tracks every shoe by **article, colour, size and pair**, and runs sales, exchange, stock, buying, dues, cash and profit in one place.
 
-> **Status: in development.** Milestones **M0 Base** and **M1 Shoes** are ready. The full plan is in [PRD.md](./PRD.md).
+> **Status: in development.** Milestones **M0 Base**, **M1 Shoes** and **M2 Stock in** are ready. The full plan is in [PRD.md](./PRD.md).
 
 | Milestone | State |
 |---|---|
 | M0 Base: login, staff, roles, English/Bangla, light/dark, Delete all, Trash, audit log | Ready |
 | M1 Shoes: articles, colour × size stock, size charts, photos, Excel import and export, barcode labels | Ready |
-| M2 Stock in: suppliers, purchases, carton entry, rack locations | Next |
-| M3 to M7 | Planned |
+| M2 Stock in: suppliers and dues, purchases, carton entry, returns, racks, stock movements, low stock | Ready |
+| M3 Sell: POS, Size Shelf, payments, receipt, cash shift | Next |
+| M4 to M7 | Planned |
 
 ## Why not a normal POS?
 
@@ -141,6 +142,15 @@ pnpm dev
 - **From Excel:** Shoes → Import. Download the template, fill one row per colour and size, upload it. Mistakes are listed with their row number, and nothing is saved until every row is right.
 - **Labels:** open a shoe → Print labels. The sticker size is in Settings (50 × 25 mm at first). In the print window choose the label printer, 100% scale and no margins.
 
+### Buying shoes
+
+1. **Stock → Racks:** add your racks once, for example Store, 4 racks, 5 shelves.
+2. **Purchases → New purchase:** choose the supplier, find or scan the shoe, choose the carton set and type the number of cartons. "3 cartons" fills every size.
+3. **Save and receive** puts the pairs in stock and the amount in the supplier's due. **Save as order** waits until the shoes arrive. A delivery can also be received in parts.
+4. **Print labels** on the delivery gives one label for every pair that came.
+
+Transport, discount and VAT are shared over the pairs, so the cost of a pair is the real one. After the first delivery only the Admin can edit or delete a purchase; stock, cost and due follow by themselves.
+
 ## Environment variables
 
 | Name | Needed | Meaning |
@@ -181,7 +191,7 @@ Prime_Gallery_EPR/
 ├── src/
 │   ├── app/
 │   │   ├── (auth)/login/   Login
-│   │   └── (admin)/        Dashboard, shoes, lists, staff, roles, trash, audit, settings, account
+│   │   └── (admin)/        Dashboard, shoes, stock, purchases, suppliers, lists, staff, roles, trash, audit, settings, account
 │   ├── components/
 │   │   ├── ui/             Buttons, fields, dialogs
 │   │   ├── layout/         Menu, top bar, language and theme switches
@@ -189,7 +199,8 @@ Prime_Gallery_EPR/
 │   ├── modules/            One folder per business area
 │   │   ├── access/         Login, staff, roles, permissions
 │   │   ├── catalog/        Shoes, colours, sizes, lists, photos, import
-│   │   ├── inventory/      Stock balance and movements
+│   │   ├── inventory/      Stock balance, movements, racks, low stock
+│   │   ├── purchasing/     Suppliers, purchases, returns, payments, supplier ledger
 │   │   ├── shop/           Shop settings
 │   │   └── system/         Audit log, Trash
 │   ├── i18n/               Language settings
@@ -201,7 +212,7 @@ Prime_Gallery_EPR/
 └── README.md
 ```
 
-New areas (sales, purchasing, customers, accounts) get their own folder in `src/modules/` with their milestone.
+New areas (sales, customers, accounts) get their own folder in `src/modules/` with their milestone.
 
 ## Rules for developers
 
