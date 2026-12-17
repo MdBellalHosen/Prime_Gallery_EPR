@@ -2,13 +2,21 @@
 
 A web-based POS and ERP made for one kind of shop: a shoe showroom. It tracks every shoe by **article, colour, size and pair**, and runs sales, exchange, stock, buying, dues, cash and profit in one place.
 
-> **Status: planning.** The full plan is in [PRD.md](./PRD.md). No code has been written yet. The setup steps below describe the target project and will work once milestone M0 is finished.
+> **Status: in development.** Milestone **M0 Base** is ready. The full plan is in [PRD.md](./PRD.md).
+
+| Milestone | State |
+|---|---|
+| M0 Base: login, staff, roles, English/Bangla, light/dark, Delete all, Trash, audit log | Ready |
+| M1 Shoes: articles, colours, sizes, labels | Next |
+| M2 to M7 | Planned |
 
 ## Why not a normal POS?
 
 A normal POS has one stock number per product. One shoe in 3 colours and 7 sizes is 21 stocks. If size 42 is sold out, stock in size 39 does not help the customer. Here, size is the centre of every screen.
 
 ## Main features
+
+This is the plan for the whole product. The table above shows what works today.
 
 **Sell**
 - Barcode billing with keyboard shortcuts
@@ -54,7 +62,7 @@ Every requirement, with its ID and phase, is in [PRD.md, section 6](./PRD.md#6-f
 | UI | Tailwind CSS, shadcn/ui, Motion |
 | Database | PostgreSQL, Prisma |
 | Login | Better Auth |
-| Language / mode | next-intl (English, Bangla), next-themes (light, dark) |
+| Language / mode | next-intl (English, Bangla), CSS `light-dark()` with a cookie |
 | Files | S3-compatible storage (for example Cloudflare R2) |
 | Tests | Vitest, Playwright |
 | Deploy | Docker Compose, Nginx |
@@ -84,7 +92,7 @@ Fonts: Anek Latin and Anek Bangla.
 
 ## Getting started
 
-**You need:** a current Node.js LTS version, pnpm, Docker, Git.
+**You need:** Node.js 22.18 or newer, pnpm 10, Docker, Git.
 
 ```bash
 # 1. Get the code
@@ -94,40 +102,37 @@ cd Prime_Gallery_EPR
 # 2. Install packages
 pnpm install
 
-# 3. Create your settings file, then fill it in
+# 3. Create your settings file, then fill in BETTER_AUTH_SECRET
 cp .env.example .env
 
 # 4. Start the database
 docker compose up -d db
 
 # 5. Create the tables
-pnpm prisma migrate dev
+pnpm db:migrate
 
-# 6. Add size charts, categories, colours and roles
-pnpm db:seed
-
-# 7. Create the owner account (asks for email and password)
+# 6. Create the owner account (asks for name, email, mobile and password)
 pnpm owner:create
 
-# 8. Start
+# 7. Start
 pnpm dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000` and log in with the email or mobile number from step 6.
 
-There is no default login. To try the system with sample shoes, run `pnpm db:seed:demo` on a **development** database only.
+There is no default login. Step 6 also adds the shop settings and seven ready roles. On a computer without pnpm, run `corepack enable` first.
 
 ## Environment variables
 
 | Name | Needed | Meaning |
 |---|---|---|
 | `DATABASE_URL` | Yes | PostgreSQL connection |
-| `BETTER_AUTH_SECRET` | Yes | Long random text. Create with `openssl rand -base64 32` |
+| `BETTER_AUTH_SECRET` | Yes | Long random text. `.env.example` shows how to create it |
 | `BETTER_AUTH_URL` | Yes | Site address, for example `http://localhost:3000` |
-| `APP_TIMEZONE` | Yes | `Asia/Dhaka` |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | For photos | File storage |
+| `TEST_DATABASE_URL` | For tests | A separate database whose name ends in `test`. The tests empty it |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | From M1 | Shoe photos |
 | `SMS_API_URL`, `SMS_API_KEY` | Phase 2 | SMS provider |
-| `SENTRY_DSN` | Production | Error tracking |
+| `SENTRY_DSN` | Before go-live | Error tracking |
 
 Never commit `.env`. Shop name, logo, VAT and exchange rules are changed in **Settings** inside the app, not here.
 
@@ -140,42 +145,42 @@ Never commit `.env`. Shop name, logo, VAT and exchange rules are changed in **Se
 | `pnpm lint` / `pnpm typecheck` | Check the code |
 | `pnpm i18n:check` | Find text missing in English or Bangla |
 | `pnpm test` | Unit and integration tests |
-| `pnpm test:e2e` | Browser tests |
+| `pnpm test:e2e` | Browser tests, after `pnpm build`. First time: `pnpm exec playwright install chromium` |
+| `pnpm db:migrate` | Bring the database up to date |
+| `pnpm db:seed` | Add missing default roles and shop settings |
+| `pnpm prisma migrate dev` | Make a migration after changing `schema.prisma` |
 | `pnpm prisma studio` | Look at the database |
-| `pnpm owner:create` | Create the owner account |
+| `pnpm owner:create` | Create an owner account |
+| `pnpm trash:purge` | Delete what has been in Trash for 30 days. Run it once a day |
 
 ## Project structure
 
 ```
-prime-gellery/
+Prime_Gallery_EPR/
 ├── prisma/                 Database schema, migrations, seed
-├── public/                 Icons, sounds
+├── scripts/                Owner account, language check, Trash clean-up
 ├── src/
 │   ├── app/
-│   │   ├── (auth)/         Login
-│   │   ├── (pos)/          POS terminal, full screen
-│   │   ├── (admin)/        Dashboard, stock, reports, settings
-│   │   └── api/            API routes
+│   │   ├── (auth)/login/   Login
+│   │   └── (admin)/        Dashboard, staff, roles, trash, audit, settings, account
 │   ├── components/
-│   │   ├── ui/             Buttons, inputs, tables
-│   │   └── size-shelf/     The Size Shelf
+│   │   ├── ui/             Buttons, fields, dialogs
+│   │   ├── layout/         Menu, top bar, language and theme switches
+│   │   └── data-list/      The shared list: search, select, Delete all, Undo
 │   ├── modules/            One folder per business area
-│   │   ├── catalog/        Articles, colours, sizes
-│   │   ├── inventory/      Stock ledger, count, racks
-│   │   ├── sales/          Billing, payment, exchange
-│   │   ├── purchasing/     Suppliers, cartons, receiving
-│   │   ├── customers/      Profile, due, loyalty
-│   │   ├── accounts/       Shift, expenses, profit
-│   │   └── access/         Users, roles, audit log
-│   ├── lib/                Money, dates, printing
+│   │   ├── access/         Login, staff, roles, permissions
+│   │   ├── shop/           Shop settings
+│   │   └── system/         Audit log, Trash
+│   ├── i18n/               Language settings
+│   ├── lib/                Database, dates, numbers
 │   └── messages/           en.json, bn.json
-├── tests/
-├── docs/design/            Exported design screens
-├── docker-compose.yml
-├── .env.example
+├── tests/                  unit, integration, e2e
+├── docker-compose.yml      Database for development
 ├── PRD.md
 └── README.md
 ```
+
+New areas (catalog, inventory, sales, purchasing, customers, accounts) get their own folder in `src/modules/` with their milestone.
 
 ## Rules for developers
 
@@ -198,16 +203,11 @@ prime-gellery/
 
 ## Production
 
-```bash
-docker compose -f docker-compose.prod.yml up -d --build
-docker compose -f docker-compose.prod.yml exec app pnpm prisma migrate deploy
-```
-
-Before opening the shop with it:
+The server files (app image, Nginx, HTTPS, backup) come with milestone M7. Before opening the shop with it:
 
 - [ ] HTTPS works and debug output is off
 - [ ] Daily backup runs, and one restore has been tested
-- [ ] Owner has two-step login
+- [ ] Owner has two-step login (not built yet)
 - [ ] VAT setting confirmed with a VAT consultant or NBR
 - [ ] Scanner, receipt printer and label printer tested in the showroom
 - [ ] Test data cleared with Reset shop data
