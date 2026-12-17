@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { LabelSheet } from "@/components/label-sheet";
 import { NoAccess, Page } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/lib/db";
@@ -10,7 +11,6 @@ import { nameOf } from "@/lib/names";
 import { can } from "@/modules/access/permissions";
 import { requireActor } from "@/modules/access/session";
 import { getShop } from "@/modules/shop/settings";
-import { LabelSheet } from "./label-sheet";
 
 export default async function LabelsPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireActor();
@@ -41,13 +41,12 @@ export default async function LabelsPage({ params }: { params: Promise<{ id: str
       <LabelSheet
         width={shop.labelWidth}
         height={shop.labelHeight}
-        // Labels are in English, so every cashier, customer and scanner reads the same thing.
         shopName={shop.nameEn}
-        shoeName={article.nameEn}
-        number={article.number}
         items={article.colours.flatMap((c) =>
           c.variants.map((v) => ({
             id: v.id,
+            shoeName: article.nameEn,
+            number: article.number,
             colour: nameOf(c.colour, locale),
             labelColour: c.colour.nameEn,
             hex: c.colour.hex,

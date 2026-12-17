@@ -1,9 +1,9 @@
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
-import type { Prisma } from "@/generated/prisma/client";
+import type { PairStatus, Prisma } from "@/generated/prisma/client";
 import { AuditLine } from "@/components/audit-line";
 import { NoAccess, Page } from "@/components/layout/page";
+import { Pager } from "@/components/layout/pager";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { formatDateTime, formatNumber } from "@/lib/format";
@@ -11,23 +11,36 @@ import { pageWindow, readSearch, type ListSearch } from "@/lib/paging";
 import type messages from "@/messages/en.json";
 import { can, isPermission } from "@/modules/access/permissions";
 import { requireActor } from "@/modules/access/session";
+import { PAIR_STATUSES } from "@/modules/inventory/racks";
+import { PAYMENT_METHODS, type Method } from "@/modules/purchasing/methods";
+
+/** Money paid to suppliers. Hidden from people without cost access. */
+const COST_FIELDS = new Set(["purchasePrice", "discount", "vat", "transport", "total", "amount", "openingDue"]);
 
 type FieldKey = keyof typeof messages.auditField;
 
 async function Details({ value, seesCost }: { value: Prisma.JsonValue; seesCost: boolean }) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const [t, tp, locale] = await Promise.all([getTranslations("auditField"), getTranslations("permission"), getLocale()]);
-  const show = (v: unknown): string => {
+  const [t, tp, ts, tm, locale] = await Promise.all([
+    getTranslations("auditField"),
+    getTranslations("permission"),
+    getTranslations("pairStatus"),
+    getTranslations("method"),
+    getLocale(),
+  ]);
+  const show = (key: string, v: unknown): string => {
+    if (key === "status" && PAIR_STATUSES.includes(v as PairStatus)) return ts(v as PairStatus);
+    if (key === "method" && PAYMENT_METHODS.includes(v as Method)) return tm(v as Method);
     if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return "–";
     if (Array.isArray(v)) return v.map((x) => (isPermission(x) ? tp(x) : String(x))).join(", ");
     if (typeof v === "boolean") return t(v ? "yes" : "no");
     if (typeof v === "number") return formatNumber(v, locale);
     return String(v);
   };
-  const entries = Object.entries(value).filter(([key]) => seesCost || key !== "purchasePrice");
+  const entries = Object.entries(value).filter(([key]) => seesCost || !COST_FIELDS.has(key));
   return entries.map(([key, v]) => (
     <p key={key} className="max-w-md break-words">
-      <span className="text-muted">{t.has(key as FieldKey) ? t(key as FieldKey) : key}</span> {show(v)}
+      <span className="text-muted">{t.has(key as FieldKey) ? t(key as FieldKey) : key}</span> {show(key, v)}
     </p>
   ));
 }
@@ -47,7 +60,6 @@ export default async function AuditPage({ searchParams }: { searchParams: ListSe
   const total = await db.auditLog.count({ where });
   const { page, pages, skip, take } = pageWindow(search.page, total);
   const entries = await db.auditLog.findMany({ where, orderBy: { id: "desc" }, skip, take });
-  const n = (value: number) => formatNumber(value, locale);
   const href = (p: number) => `/audit?${new URLSearchParams({ ...(search.q && { q: search.q }), page: String(p) })}`;
 
   return (
@@ -103,21 +115,7 @@ export default async function AuditPage({ searchParams }: { searchParams: ListSe
           <p className="px-6 py-12 text-center text-muted">{search.q ? tl("noMatch", { q: search.q }) : t("empty")}</p>
         )}
       </div>
-      {pages > 1 && (
-        <div className="flex items-center justify-end gap-3">
-          {page > 1 && (
-            <Link href={href(page - 1)} aria-label={tl("previous")} className={buttonVariants({ size: "icon" })}>
-              <ChevronLeft size={20} aria-hidden />
-            </Link>
-          )}
-          <span className="tabular-nums">{tl("page", { page: n(page), pages: n(pages) })}</span>
-          {page < pages && (
-            <Link href={href(page + 1)} aria-label={tl("next")} className={buttonVariants({ size: "icon" })}>
-              <ChevronRight size={20} aria-hidden />
-            </Link>
-          )}
-        </div>
-      )}
+      <Pager page={page} pages={pages} href={href} />
     </Page>
   );
 }

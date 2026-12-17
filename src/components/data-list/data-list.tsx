@@ -28,6 +28,10 @@ type Props = {
   emptyText: string;
   /** Shows the checkboxes, "Delete selected" and "Delete all". */
   bulk: boolean;
+  /** False hides every delete button, for records only the Admin may delete. */
+  canDelete?: boolean;
+  /** Title of the last column, when its button does something other than edit. */
+  actionLabel?: string;
 };
 
 type Pending = { scope: Scope; plan: Plan; typeWord: boolean };
@@ -35,7 +39,7 @@ type Pending = { scope: Scope; plan: Plan; typeWord: boolean };
 const UNDO_MS = 10_000;
 
 /** The one list used everywhere: search, pages, select, Delete selected, Delete all, Undo (PRD 6.17). */
-export function DataList({ entity, columns, rows, total, page, pages, q, searchLabel, emptyText, bulk }: Props) {
+export function DataList({ entity, columns, rows, total, page, pages, q, searchLabel, emptyText, bulk, canDelete = true, actionLabel }: Props) {
   const t = useTranslations("list");
   const td = useTranslations("delete");
   const locale = useLocale();
@@ -173,7 +177,7 @@ export function DataList({ entity, columns, rows, total, page, pages, q, searchL
                   </th>
                 ))}
                 <th scope="col" className="text-right">
-                  {t("action")}
+                  {actionLabel ?? t(canDelete ? "action" : "edit")}
                 </th>
               </tr>
             </thead>
@@ -213,14 +217,16 @@ export function DataList({ entity, columns, rows, total, page, pages, q, searchL
                   <td>
                     <div className="flex justify-end gap-2">
                       {row.action}
-                      <Button
-                        variant="danger"
-                        disabled={busy}
-                        aria-label={t("deleteName", { name: row.name })}
-                        onClick={() => ask({ ids: [row.id] })}
-                      >
-                        {t("delete")}
-                      </Button>
+                      {canDelete && (
+                        <Button
+                          variant="danger"
+                          disabled={busy}
+                          aria-label={t("deleteName", { name: row.name })}
+                          onClick={() => ask({ ids: [row.id] })}
+                        >
+                          {t("delete")}
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>

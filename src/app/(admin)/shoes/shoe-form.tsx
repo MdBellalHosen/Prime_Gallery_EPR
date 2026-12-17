@@ -1,17 +1,17 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { ListItemDialog } from "@/components/list-item-dialog";
+import { box, PairGrid } from "@/components/pair-grid";
 import { Swatch } from "@/components/shoe-art";
 import { ErrorAlert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SelectField, TextArea, TextField } from "@/components/ui/field";
-import { formatNumber } from "@/lib/format";
 import { parsePairs } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { saveArticle, type ArticleInput } from "@/modules/catalog/article.actions";
@@ -58,7 +58,6 @@ export type ShoeValues = {
   stock: Record<string, number>;
 };
 
-const box = (colourId: string, sizeId: string) => `${colourId}|${sizeId}`;
 const chip = (on: boolean) =>
   cn(
     "inline-flex min-h-11 items-center gap-2 rounded-control border px-3 font-medium transition-colors",
@@ -70,9 +69,7 @@ export function ShoeForm({ lists, shoe }: { lists: FormLists; shoe: ShoeValues }
   const tg = useTranslations("gender");
   const tf = useTranslations("form");
   const te = useTranslations("errors");
-  const locale = useLocale();
   const router = useRouter();
-  const n = (value: number) => formatNumber(value, locale);
 
   const [gender, setGender] = useState(shoe.gender);
   const [brandId, setBrandId] = useState(shoe.brandId);
@@ -314,60 +311,20 @@ export function ShoeForm({ lists, shoe }: { lists: FormLists; shoe: ShoeValues }
 
           {keys.length > 0 && (
             <div className="flex flex-col gap-3 border-t border-line pt-4">
-              <div className="overflow-x-auto pb-1">
-                <table className="border-separate border-spacing-0 tabular-nums">
-                  <caption className="sr-only">{t("stockNow")}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col" className="pr-4 text-left font-medium text-muted">
-                        {t("stockNow")}
-                      </th>
-                      {sizes.map((s) => (
-                        <th key={s.id} scope="col" className="px-1 pb-1.5 text-xl font-bold">
-                          {s.label}
-                        </th>
-                      ))}
-                      <th scope="col" className="pl-4 text-right font-medium text-muted">
-                        {t("rowTotal")}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {colours.map((c) => (
-                      <tr key={c.id}>
-                        <th scope="row" className="py-1 pr-4 text-left font-semibold whitespace-nowrap">
-                          <span className="flex items-center gap-2.5">
-                            <Swatch hex={c.hex} />
-                            {c.name}
-                          </span>
-                        </th>
-                        {sizes.map((s) => {
-                          const key = box(c.id, s.id);
-                          return (
-                            <td key={s.id} className="px-1 py-1">
-                              <input
-                                inputMode="numeric"
-                                aria-label={t("cell", { colour: c.name, size: s.label })}
-                                aria-invalid={pairsOf(key) === null || undefined}
-                                value={valueOf(key)}
-                                placeholder={n(0)}
-                                disabled={!lists.editsStock}
-                                onFocus={(e) => e.target.select()}
-                                onChange={(e) => setTyped({ ...typed, [key]: e.target.value })}
-                                className={cn(
-                                  "h-12 w-15 rounded-box border bg-surface text-center text-lg font-semibold placeholder:font-normal placeholder:text-muted aria-invalid:border-danger aria-invalid:text-danger disabled:opacity-70",
-                                  key in typed && pairsOf(key) !== stockOf(key) ? "border-primary bg-surface-2" : "border-input",
-                                )}
-                              />
-                            </td>
-                          );
-                        })}
-                        <td className="pl-4 text-right text-lg font-bold">{n(sum(sizes.map((s) => box(c.id, s.id))))}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <PairGrid
+                title={t("stockNow")}
+                totalLabel={t("rowTotal")}
+                colours={colours}
+                sizes={sizes}
+                valueOf={valueOf}
+                onChange={(key, text) => {
+                  setSaved(false);
+                  setTyped({ ...typed, [key]: text });
+                }}
+                labelOf={(colour, size) => t("cell", { colour, size })}
+                changed={(key) => key in typed && pairsOf(key) !== stockOf(key)}
+                disabled={!lists.editsStock}
+              />
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <p className="mr-auto text-lg font-bold tabular-nums" role="status">
                   {t("summary", { sizes: keys.length, pairs: sum(keys) })}
