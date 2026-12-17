@@ -2,7 +2,8 @@ import { Prisma } from "@/generated/prisma/client";
 import type { Tx } from "@/lib/db";
 import { openStock } from "@/modules/inventory/stock";
 import { settle } from "./ledger";
-import { fromPoisha, sumBill, toPoisha } from "./math";
+import { fromPoisha, toPoisha } from "@/lib/poisha";
+import { sumBill } from "./math";
 
 type Who = { id: string; name: string };
 const money = (poisha: number) => new Prisma.Decimal(fromPoisha(poisha));

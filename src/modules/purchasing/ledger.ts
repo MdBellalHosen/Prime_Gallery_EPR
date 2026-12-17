@@ -1,6 +1,6 @@
 import type { SupplierEntryType } from "@/generated/prisma/client";
 import type { Tx } from "@/lib/db";
-import { fromPoisha, toPoisha } from "./math";
+import { fromPoisha, toPoisha } from "@/lib/poisha";
 
 type Who = { id: string; name: string };
 type Document = { id: string; label: string | null; type: SupplierEntryType };

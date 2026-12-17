@@ -2,7 +2,7 @@ import type { PairStatus, PaymentMethod } from "@/generated/prisma/client";
 import { Prisma } from "@/generated/prisma/client";
 import type { Tx } from "@/lib/db";
 import { addVariants } from "@/modules/catalog/article";
-import { fromPoisha, toPoisha } from "./math";
+import { fromPoisha, toPoisha } from "@/lib/poisha";
 import { billOf, syncPayment, syncPurchase, syncReturn } from "./sync";
 
 type Who = { id: string; name: string };

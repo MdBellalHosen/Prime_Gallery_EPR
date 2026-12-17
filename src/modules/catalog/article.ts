@@ -138,7 +138,8 @@ export async function updateArticle(
     // A size with pairs on the shelf cannot simply disappear.
     if (going.some((v) => v.balances.some((b) => b.pairs !== 0))) throw new ArticleError("sizeHasStock");
     // Its purchase and its stock movements must stay readable.
-    if (await tx.purchaseLine.count({ where: { variantId: { in: going.map((v) => v.id) } } })) throw new ArticleError("sizeBought");
+    const used = { where: { variantId: { in: going.map((v) => v.id) } } };
+    if ((await tx.purchaseLine.count(used)) || (await tx.saleLine.count(used))) throw new ArticleError("sizeBought");
     await tx.variant.deleteMany({ where: { id: { in: going.map((v) => v.id) } } });
     const goneColours = old.colours.filter((c) => !colourIds.includes(c.colourId));
     removedFiles.push(...goneColours.flatMap((c) => c.images.map((i) => i.key)));

@@ -11,7 +11,7 @@ import { changed, writeAudit } from "@/modules/system/audit";
 import { fail, type ErrorKey, type Result } from "@/modules/system/result";
 import { seesDue } from "./access";
 import { settle } from "./ledger";
-import { toPoisha } from "./math";
+import { toPoisha } from "@/lib/poisha";
 import { PAYMENT_METHODS } from "./methods";
 import { PurchaseError, savePayment } from "./purchase";
 
