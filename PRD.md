@@ -680,7 +680,7 @@ All screens exist in light English and dark Bangla, and each can be switched. Cu
 | People | `users` (with `locale`, `theme`), `roles`, `permissions`, `role_permissions`, `customers`, `customer_foot_profiles`, `suppliers` |
 | Catalogue | `brands`, `categories`, `colours`, `size_charts`, `sizes`, `articles`, `article_colours`, `variants`, `article_images` |
 | Stock | `stock_balances`, `stock_movements`, `stock_counts`, `stock_count_lines`, `pair_requests`, `lost_demands` |
-| Buying | `size_runs`, `size_run_lines`, `purchases`, `purchase_lines`, `goods_receipts`, `supplier_returns`, `supplier_claims` |
+| Buying | `size_runs`, `size_run_lines`, `purchases`, `purchase_lines`, `goods_receipts`, `goods_receipt_lines`, `supplier_returns`, `supplier_return_lines`, `supplier_payments`, `supplier_claims` |
 | Selling | `sales`, `sale_lines`, `sale_revisions`, `payments`, `returns`, `return_lines`, `store_credits`, `bookings`, `offers` |
 | Service | `warranty_tickets`, `repair_jobs` |
 | Money | `shifts`, `cash_movements`, `accounts`, `account_transfers`, `expenses`, `customer_ledger`, `supplier_ledger` |
@@ -695,6 +695,7 @@ Key rules:
 - Lists use `deleted_at` (Trash) and `archived_at`. One Delete all is one `delete_batches` row, so it can be restored together.
 - Only the Admin can edit or delete a completed sale. The system does it by writing a reverse entry and, for an edit, a new revision (`sale_revisions`), so stock and cash always match.
 - Sale lines save the article name, colour, size, price and cost, so old bills stay readable after an article is deleted.
+- A purchase changes stock and due only when pairs are received. An edit, delete or restore writes the difference, so the ledgers always add up.
 - Sale, payment and stock change are saved in **one database transaction** with the stock rows locked, so the last pair cannot be sold twice.
 - `branch_id` exists from day one, even with one showroom.
 - Catalogue names are stored as `name_en` and `name_bn`.
