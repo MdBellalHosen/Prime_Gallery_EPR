@@ -1,0 +1,135 @@
+@import "tailwindcss";
+@import "@fontsource-variable/anek-latin/wdth.css";
+@import "@fontsource-variable/anek-bangla/index.css";
+
+/*
+ * Design tokens, PRD section 9.2. light-dark() follows color-scheme, so the
+ * browser's own controls change too and a dark page never flashes white.
+ */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f6f9, #0e1420);
+  --surface: light-dark(#ffffff, #172033);
+  --surface-2: light-dark(#eaeef4, #212c44);
+  --text: light-dark(#121826, #e8ecf4);
+  --muted: light-dark(#586174, #9aa6bc);
+  --line: light-dark(#d9dfe8, #2d3954);
+  --input: light-dark(#858fa3, #66738c);
+  --primary: light-dark(#1d3461, #8fb2ff);
+  --on-primary: light-dark(#ffffff, #0e1420);
+  --accent: light-dark(#f47b20, #ff9142);
+  --accent-lid: light-dark(#d9640c, #e0742a);
+  --on-accent: light-dark(#121826, #0e1420);
+  --success: light-dark(#14713d, #5fd08f);
+  --warning: light-dark(#8a5a00, #f0c04a);
+  --danger: light-dark(#b3261e, #ff8a80);
+  --info: light-dark(#0b6b8a, #6ccbe8);
+  --nav: light-dark(#1d3461, #090d16);
+  --nav-active: light-dark(#2f4b82, #26334f);
+  --on-nav: #ffffff;
+  --on-nav-muted: light-dark(#c3cee4, #9aa6bc);
+  --box: light-dark(#cbd6ea, #3a4b6b);
+  --box-lid: light-dark(#a9bada, #526789);
+  --shelf: light-dark(#1d3461, #8fb2ff);
+  --stage: light-dark(#e1e8f2, #465678);
+  --switch: light-dark(#ffffff, #41547a);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans:
+    "Anek Latin Variable", "Anek Bangla Variable", "Noto Sans Bengali", system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-lid: var(--accent-lid);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-nav: var(--nav);
+  --color-nav-active: var(--nav-active);
+  --color-on-nav: var(--on-nav);
+  --color-on-nav-muted: var(--on-nav-muted);
+  --color-box: var(--box);
+  --color-box-lid: var(--box-lid);
+  --color-shelf: var(--shelf);
+  --color-stage: var(--stage);
+  --color-switch: var(--switch);
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-box: 4px;
+  --ease-box: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-page: page 160ms var(--ease-box);
+  --animate-settle: settle 240ms var(--ease-box) backwards;
+  --animate-shake: shake 180ms linear;
+  @keyframes page {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes settle {
+    from {
+      opacity: 0;
+      transform: translateY(-18px);
+    }
+  }
+  @keyframes shake {
+    25% {
+      transform: translateX(-4px);
+    }
+    75% {
+      transform: translateX(4px);
+    }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--text);
+  }
+  body {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  button:not(:disabled),
+  label:has(input[type="checkbox"], input[type="radio"]) {
+    cursor: pointer;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    accent-color: var(--primary);
+  }
+  :focus-visible {
+    outline: 3px solid var(--info);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}

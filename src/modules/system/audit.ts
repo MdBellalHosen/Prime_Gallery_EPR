@@ -1,0 +1,49 @@
+import type { Prisma } from "@/generated/prisma/client";
+import type { Tx } from "@/lib/db";
+
+export type AuditActor = { id: string | null; name: string };
+
+export type AuditEntry = {
+  action:
+    | "login"
+    | "login.blocked"
+    | "logout"
+    | "create"
+    | "update"
+    | "password.change"
+    | "password.reset"
+    | "delete"
+    | "restore"
+    | "trash.empty";
+  entity: "user" | "role" | "settings" | "session" | "trash";
+  entityId?: string;
+  label?: string;
+  before?: Prisma.InputJsonObject;
+  after?: Prisma.InputJsonObject;
+};
+
+/** Call inside the same transaction as the change, so one never exists without the other. */
+export async function writeAudit(
+  tx: Pick<Tx, "auditLog">,
+  actor: AuditActor,
+  request: { ip: string; userAgent: string | null },
+  entry: AuditEntry,
+) {
+  await tx.auditLog.create({
+    data: {
+      actorId: actor.id,
+      actorName: actor.name,
+      ip: request.ip,
+      userAgent: request.userAgent,
+      ...entry,
+    },
+  });
+}
+
+/** Keeps only the fields that really changed. */
+export function changed<T extends Prisma.InputJsonObject>(before: T, after: T) {
+  const keys = Object.keys(after).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+  if (!keys.length) return null;
+  const pick = (o: T) => Object.fromEntries(keys.map((k) => [k, o[k] ?? null])) as Prisma.InputJsonObject;
+  return { before: pick(before), after: pick(after) };
+}
