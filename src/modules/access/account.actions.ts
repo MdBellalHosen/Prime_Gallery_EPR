@@ -1,0 +1,108 @@
+"use server";
+
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { asLocale, asTheme, LOCALE_COOKIE, THEME_COOKIE } from "@/i18n/config";
+import { db } from "@/lib/db";
+import { normalizePhone } from "@/lib/format";
+import { writeAudit } from "@/modules/system/audit";
+import { fail, type Result } from "@/modules/system/result";
+import { auth, PASSWORD_MAX, PASSWORD_MIN } from "./auth";
+import { clearAttempts, registerAttempt } from "./login-limit";
+import { getActor, requestInfo } from "./session";
+
+const YEAR = 60 * 60 * 24 * 365;
+
+async function remember(name: string, value: string) {
+  (await cookies()).set(name, value, {
+    maxAge: YEAR,
+    sameSite: "lax",
+    path: "/",
+    secure: process.env.BETTER_AUTH_URL?.startsWith("https://"),
+  });
+}
+
+const loginInput = z.object({ identifier: z.string().trim().min(1).max(200), password: z.string().min(1).max(PASSWORD_MAX) });
+
+export async function login(input: { identifier: string; password: string }): Promise<Result> {
+  const parsed = loginInput.safeParse(input);
+  if (!parsed.success) return fail("loginFailed");
+  const { password } = parsed.data;
+  const typed = parsed.data.identifier.toLowerCase();
+  const identifier = typed.includes("@") ? typed : (normalizePhone(typed) ?? typed);
+  const request = await requestInfo();
+
+  if (!(await registerAttempt(db, identifier, request.ip)).allowed) {
+    await writeAudit(db, { id: null, name: identifier }, request, { action: "login.blocked", entity: "session" });
+    return fail("tooManyTries");
+  }
+
+  const user = await db.user.findFirst({
+    where: { OR: [{ email: identifier }, { phone: identifier }], active: true, deletedAt: null },
+  });
+  try {
+    // An unknown user still runs the password check, so the answer takes the same time.
+    await auth.api.signInEmail({
+      body: { email: user?.email ?? "nobody@invalid.local", password },
+      headers: await headers(),
+    });
+  } catch {
+    return fail("loginFailed");
+  }
+  if (!user) return fail("loginFailed");
+
+  await clearAttempts(db, identifier, request.ip);
+  await writeAudit(db, user, request, { action: "login", entity: "session" });
+  await remember(LOCALE_COOKIE, asLocale(user.locale));
+  await remember(THEME_COOKIE, asTheme(user.theme));
+  return { ok: true };
+}
+
+export async function logout() {
+  const actor = await getActor();
+  if (actor) await writeAudit(db, actor, await requestInfo(), { action: "logout", entity: "session" });
+  await auth.api.signOut({ headers: await headers() });
+  redirect("/login");
+}
+
+/** Also works on the login page, where there is no user yet. */
+export async function setLocale(value: string) {
+  const locale = asLocale(value);
+  await remember(LOCALE_COOKIE, locale);
+  const actor = await getActor();
+  if (actor) await db.user.update({ where: { id: actor.id }, data: { locale } });
+}
+
+export async function setTheme(value: string) {
+  const theme = asTheme(value);
+  await remember(THEME_COOKIE, theme);
+  const actor = await getActor();
+  if (actor) await db.user.update({ where: { id: actor.id }, data: { theme } });
+}
+
+export async function changePassword(input: { current: string; next: string }): Promise<Result> {
+  const actor = await getActor();
+  if (!actor) return fail("signedOut");
+  const next = z.string().min(PASSWORD_MIN).max(PASSWORD_MAX).safeParse(input.next);
+  if (!next.success) return fail("checkForm", { next: "passwordLength" });
+  const request = await requestInfo();
+  const key = `password:${actor.id}`;
+  if (!(await registerAttempt(db, key, request.ip)).allowed) return fail("tooManyTries");
+  try {
+    await auth.api.changePassword({
+      body: { currentPassword: String(input.current), newPassword: next.data, revokeOtherSessions: true },
+      headers: await headers(),
+    });
+  } catch {
+    return fail("checkForm", { current: "wrongPassword" });
+  }
+  await clearAttempts(db, key, request.ip);
+  await writeAudit(db, actor, request, {
+    action: "password.change",
+    entity: "user",
+    entityId: actor.id,
+    label: actor.name,
+  });
+  return { ok: true };
+}
