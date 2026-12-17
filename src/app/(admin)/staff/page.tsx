@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { pageWindow, readSearch, type ListSearch } from "@/lib/paging";
 import { can, covers } from "@/modules/access/permissions";
 import { requireActor } from "@/modules/access/session";
-import { userWhere } from "@/modules/system/trash";
+import { userWhere } from "@/modules/access/trash";
 import { StaffButton, type RoleOption } from "./staff-dialog";
 
 export default async function StaffPage({ searchParams }: { searchParams: ListSearch }) {

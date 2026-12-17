@@ -4,6 +4,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 const nextConfig: NextConfig = {
   agentRules: false,
   poweredByHeader: false,
+  // Photos from a phone are often larger than the normal 1 MB limit.
+  experimental: { serverActions: { bodySizeLimit: "13mb" } },
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },
