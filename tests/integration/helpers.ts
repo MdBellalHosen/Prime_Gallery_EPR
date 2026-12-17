@@ -9,6 +9,12 @@ export async function reset() {
   const [{ name }] = await db.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
   if (!name.endsWith("test")) throw new Error(`Refusing to empty "${name}"`);
   await db.loginAttempt.deleteMany();
+  await db.heldBill.deleteMany();
+  await db.sale.deleteMany();
+  await db.cashMovement.deleteMany();
+  await db.shift.deleteMany();
+  await db.register.deleteMany();
+  await db.customer.deleteMany();
   await db.purchase.deleteMany();
   await db.supplierPayment.deleteMany();
   await db.supplier.deleteMany();

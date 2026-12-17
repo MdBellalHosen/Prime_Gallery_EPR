@@ -12,7 +12,7 @@ import { NotEnoughPairsError } from "@/modules/inventory/stock";
 import { changed, writeAudit, type AuditEntry } from "@/modules/system/audit";
 import { fail, type ErrorKey, type Result } from "@/modules/system/result";
 import { buys, editsPurchase, pays, receives, sendsBack } from "./access";
-import { toPoisha } from "./math";
+import { toPoisha } from "@/lib/poisha";
 import { PAYMENT_METHODS } from "./methods";
 import { closeRest, createReturn, PurchaseError, receivePurchase, savePayment, savePurchase, undoReceipt, type PurchaseCell } from "./purchase";
 import { loadShoes, type OrderShoe } from "./shoes";

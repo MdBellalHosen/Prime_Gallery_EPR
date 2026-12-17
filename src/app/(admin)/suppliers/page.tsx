@@ -11,7 +11,7 @@ import { can } from "@/modules/access/permissions";
 import { requireActor } from "@/modules/access/session";
 import { seesDue, seesSuppliers } from "@/modules/purchasing/access";
 import { dues } from "@/modules/purchasing/ledger";
-import { fromPoisha } from "@/modules/purchasing/math";
+import { fromPoisha } from "@/lib/poisha";
 import { supplierWhere } from "@/modules/purchasing/trash";
 import { Due } from "./due";
 import { SupplierButton } from "./supplier-dialog";

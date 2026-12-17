@@ -11,7 +11,7 @@ function flatten(tree: Tree, prefix = ""): [string, string][] {
 
 const load = (locale: string) =>
   new Map(flatten(JSON.parse(readFileSync(new URL(`../src/messages/${locale}.json`, import.meta.url), "utf8"))));
-const variables = (text: string) => [...new Set(text.match(/\{\w+/g) ?? [])].sort().join();
+const variables = (text: string) => [...new Set([...text.matchAll(/\{(\w+)\s*[,}]/g)].map((m) => m[1]))].sort().join();
 
 const en = load("en");
 const bn = load("bn");

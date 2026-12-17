@@ -13,7 +13,7 @@ import { Card } from "@/components/ui/card";
 import { SelectField, TextField } from "@/components/ui/field";
 import { formatNumber } from "@/lib/format";
 import { formatMoney, parseMoney, parsePairs } from "@/lib/money";
-import { fromPoisha, toPoisha } from "@/modules/purchasing/math";
+import { fromPoisha, toPoisha } from "@/lib/poisha";
 import { sendBack, type ReturnInput } from "@/modules/purchasing/purchase.actions";
 import type { ErrorKey } from "@/modules/system/result";
 import { ShoeHeading } from "../shoe-heading";

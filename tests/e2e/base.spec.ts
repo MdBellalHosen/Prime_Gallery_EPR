@@ -91,11 +91,11 @@ test("saves shop details with a checked mobile number", async ({ page }) => {
   await asOwner(page);
   await page.goto("/settings");
   await page.getByLabel("Mobile number").fill("123");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Use a Bangladesh mobile number")).toBeVisible();
   await page.getByLabel("Mobile number").fill("+880 1812-345678");
   await page.getByLabel("Address").fill("12 Mirpur Road, Dhaka");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Mobile number")).toHaveValue("01812345678");
@@ -146,7 +146,7 @@ test("a cashier sees no admin screens, and is logged out when access is turned o
   const cashier = await (await browser.newContext()).newPage();
   await login(cashier, CASHIER.email, CASHIER.password);
   await expect(cashier.getByRole("heading", { level: 1 })).toContainText(CASHIER.name);
-  await expect(cashier.getByRole("navigation").getByRole("link")).toHaveCount(1);
+  await expect(cashier.getByRole("navigation").getByRole("link")).toHaveText(["Dashboard", "Sell", "Bills", "Cash drawer"]);
   for (const path of ["/staff", "/roles", "/roles/new", "/trash", "/audit", "/settings"]) {
     await cashier.goto(path);
     await expect(cashier.getByRole("heading", { level: 1 })).toHaveText("You do not have access to this page");
@@ -175,11 +175,11 @@ test("changing the password needs the current one and logs other computers out",
   await asOwner(other);
   await asOwner(page);
   await page.goto("/account");
-  await page.getByLabel("Current password").fill("not-my-password");
+  await page.getByLabel("Current password").first().fill("not-my-password");
   await page.getByLabel("New password").fill("owner-password-2");
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(page.getByText("This password is not correct.")).toBeVisible();
-  await page.getByLabel("Current password").fill(OWNER.password);
+  await page.getByLabel("Current password").first().fill(OWNER.password);
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(page.getByText("Password changed")).toBeVisible();
   await page.waitForLoadState("networkidle");

@@ -4,14 +4,16 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { parsePairs } from "@/lib/money";
 import { changed, writeAudit } from "@/modules/system/audit";
 import { fail, type Result } from "@/modules/system/result";
-import { covers, isPermission } from "./permissions";
+import { can, covers, isPermission } from "./permissions";
 import { actorWith, requestInfo } from "./session";
 
 const input = z.object({
   nameEn: z.string().trim().min(1).max(60),
   nameBn: z.string().trim().max(60),
+  maxDiscount: z.string().max(5),
   permissions: z.array(z.string().refine(isPermission)).transform((p) => [...new Set(p)].sort()),
 });
 
@@ -24,6 +26,11 @@ export async function saveRole(id: string | null, raw: RoleInput): Promise<Resul
   if (!parsed.success) return fail("checkForm", { nameEn: "required" });
   const { nameEn, permissions } = parsed.data;
   const nameBn = parsed.data.nameBn || null;
+  const maxDiscount = parsePairs(parsed.data.maxDiscount);
+  if (maxDiscount === null || maxDiscount > 100) return fail("checkForm", { maxDiscount: "percentInvalid" });
+  // Nobody can give a role a higher limit than their own.
+  if (maxDiscount > 0 && permissions.includes("discount.apply") && !can(actor, "discount.approve") && maxDiscount > actor.maxDiscount)
+    return fail("checkForm", { maxDiscount: "roleTooHigh" });
   if (!covers(actor, { isAdmin: false, permissions })) return fail("roleTooHigh");
   const request = await requestInfo();
 
@@ -33,11 +40,11 @@ export async function saveRole(id: string | null, raw: RoleInput): Promise<Resul
         where: { id: { not: id ?? undefined }, nameEn: { equals: nameEn, mode: "insensitive" } },
       });
       if (taken) return fail("checkForm", { nameEn: taken.deletedAt ? "inTrash" : "alreadyUsed" });
-      const after = { nameEn, nameBn, permissions };
+      const after = { nameEn, nameBn, maxDiscount, permissions };
       const rows = permissions.map((permission) => ({ permission }));
 
       if (!id) {
-        const role = await tx.role.create({ data: { nameEn, nameBn, permissions: { create: rows } } });
+        const role = await tx.role.create({ data: { nameEn, nameBn, maxDiscount, permissions: { create: rows } } });
         await writeAudit(tx, actor, request, { action: "create", entity: "role", entityId: role.id, label: nameEn, after });
         return { ok: true, id: role.id };
       }
@@ -49,9 +56,9 @@ export async function saveRole(id: string | null, raw: RoleInput): Promise<Resul
       if (!covers(actor, { isAdmin: false, permissions: oldPermissions })) return fail("roleTooHigh");
       await tx.role.update({
         where: { id },
-        data: { nameEn, nameBn, permissions: { deleteMany: {}, create: rows } },
+        data: { nameEn, nameBn, maxDiscount, permissions: { deleteMany: {}, create: rows } },
       });
-      const diff = changed({ nameEn: old.nameEn, nameBn: old.nameBn, permissions: oldPermissions }, after);
+      const diff = changed({ nameEn: old.nameEn, nameBn: old.nameBn, maxDiscount: old.maxDiscount, permissions: oldPermissions }, after);
       if (diff) await writeAudit(tx, actor, request, { action: "update", entity: "role", entityId: id, label: nameEn, ...diff });
       return { ok: true, id };
     });

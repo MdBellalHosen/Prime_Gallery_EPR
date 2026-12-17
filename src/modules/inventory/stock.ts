@@ -144,6 +144,35 @@ export class StockBook {
     return taken;
   }
 
+  average(variantId: string) {
+    return this.shelf(variantId).average;
+  }
+  /** Pairs that can be sold now. */
+  sellable(variantId: string) {
+    return this.shelf(variantId).places.filter((p) => SELLABLE.includes(p.status)).reduce((sum, p) => sum + p.pairs, 0);
+  }
+
+  /** Takes pairs for a customer: boxes from the rack first, then the pair on display. */
+  takeSellable(variantId: string, pairs: number, why: Why) {
+    let left = pairs;
+    const taken: { locationId: string; pairs: number; status: PairStatus }[] = [];
+    for (const status of SELLABLE) {
+      const here = this.placesOf(variantId, status).reduce((sum, p) => sum + p.pairs, 0);
+      const now = Math.min(left, here);
+      if (now > 0) taken.push(...this.take(variantId, status, now, why).map((t) => ({ ...t, status })));
+      left -= now;
+    }
+    if (left > 0) throw new NotEnoughPairsError();
+    return taken;
+  }
+
+  /** The pair is in the customer's hand, but the system says there is none. Only with "inventory.negative". */
+  takeBelowZero(variantId: string, pairs: number, why: Why) {
+    const real = Math.min(pairs, Math.max(0, this.sellable(variantId)));
+    if (real) this.takeSellable(variantId, real, why);
+    if (pairs > real) this.change(variantId, this.home(variantId), "available", real - pairs, why);
+  }
+
   /** Takes pairs from exactly this rack. */
   takeFrom(variantId: string, locationId: string, status: PairStatus, pairs: number, why: Why) {
     if (pairs > this.at(variantId, locationId, status)) throw new NotEnoughPairsError();
@@ -177,6 +206,18 @@ export class StockBook {
       .plus(newCost.minus(oldCost).times(Math.min(pairs, here)).dividedBy(here))
       .toDecimalPlaces(2);
     if (!next.isNegative()) shelf.average = next;
+  }
+
+  /** Writes the opposite of everything that one bill did to this size, rack by rack. */
+  async reverse(refId: string, why: Omit<Why, "refId">) {
+    const moves = await this.tx.stockMovement.findMany({ where: { refId }, orderBy: { id: "asc" } });
+    const open = new Map<string, { m: (typeof moves)[number]; pairs: number }>();
+    for (const m of moves) {
+      const key = `${m.variantId}|${m.locationId}|${m.status}`;
+      open.set(key, { m, pairs: (open.get(key)?.pairs ?? 0) + m.pairs });
+    }
+    for (const { m, pairs } of open.values())
+      if (pairs && this.has(m.variantId)) this.change(m.variantId, m.locationId, m.status, -pairs, { ...why, refId, unitCost: m.unitCost });
   }
 
   async save() {

@@ -15,6 +15,9 @@ export type Actor = Access & {
   locale: ReturnType<typeof asLocale>;
   theme: ReturnType<typeof asTheme>;
   role: { id: string; nameEn: string; nameBn: string | null };
+  /** Highest discount in % without asking a manager. */
+  maxDiscount: number;
+  hasPin: boolean;
 };
 
 /** The logged-in user with fresh permissions, or null. Read from the database on every request. */
@@ -35,6 +38,8 @@ export const getActor = cache(async (): Promise<Actor | null> => {
     theme: asTheme(user.theme),
     isAdmin: user.role.isAdmin,
     permissions: new Set(user.role.permissions.map((p) => p.permission)),
+    maxDiscount: user.role.maxDiscount,
+    hasPin: Boolean(user.pinHash),
     role: { id: user.role.id, nameEn: user.role.nameEn, nameBn: user.role.nameBn },
   };
 });

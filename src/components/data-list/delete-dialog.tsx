@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { TextField } from "@/components/ui/field";
 import { formatNumber } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
-import { fromPoisha } from "@/modules/purchasing/math";
+import { fromPoisha } from "@/lib/poisha";
 import type { ErrorKey } from "@/modules/system/result";
 import { CONFIRM_WORD, TRASH_DAYS, type Effects as EffectList, type Plan, type Scope, type TrashEntity } from "@/modules/system/trash-rules";
 import { confirmDelete } from "@/modules/system/trash.actions";

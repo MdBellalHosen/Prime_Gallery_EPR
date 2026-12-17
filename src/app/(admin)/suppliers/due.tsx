@@ -1,6 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { formatMoney } from "@/lib/money";
-import { fromPoisha } from "@/modules/purchasing/math";
+import { fromPoisha } from "@/lib/poisha";
 
 /** The due in words and colour: we owe, paid in advance, or nothing. */
 export async function Due({ amount, className = "" }: { amount: number; className?: string }) {

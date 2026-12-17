@@ -1,16 +1,18 @@
 "use server";
 
 import { hashPassword, verifyPassword } from "better-auth/crypto";
+import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { asLocale, asTheme, COOKIE_MAX_AGE, LOCALE_COOKIE, THEME_COOKIE } from "@/i18n/config";
 import { db } from "@/lib/db";
-import { normalizePhone } from "@/lib/format";
+import { normalizePhone, toLatinDigits } from "@/lib/format";
 import { writeAudit } from "@/modules/system/audit";
 import { fail, type Result } from "@/modules/system/result";
 import { auth, PASSWORD_MAX, PASSWORD_MIN } from "./auth";
 import { clearAttempts, registerAttempt } from "./login-limit";
+import { PIN } from "./pin";
 import { getActor, requestInfo } from "./session";
 
 async function remember(name: string, value: string) {
@@ -105,5 +107,27 @@ export async function changePassword(input: { current: string; next: string }): 
       label: actor.name,
     });
   });
+  return { ok: true };
+}
+
+/** The PIN for approvals at the counter. Needs the password, so a screen left open is not enough to set one. */
+export async function setPin(input: { current: string; pin: string }): Promise<Result> {
+  const actor = await getActor();
+  if (!actor) return fail("signedOut");
+  const pin = toLatinDigits(String(input.pin)).trim();
+  if (!PIN.test(pin)) return fail("checkForm", { pin: "pinInvalid" });
+  const request = await requestInfo();
+  const key = `password:${actor.id}`;
+  if (!(await registerAttempt(db, key, request.ip)).allowed) return fail("tooManyTries");
+  const account = await db.account.findFirst({ where: { userId: actor.id, providerId: "credential" } });
+  if (!account?.password || !(await verifyPassword({ hash: account.password, password: String(input.current) })))
+    return fail("checkForm", { current: "wrongPassword" });
+  await clearAttempts(db, key, request.ip);
+  const pinHash = await hashPassword(pin);
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: actor.id }, data: { pinHash } });
+    await writeAudit(tx, actor, request, { action: "pin.change", entity: "user", entityId: actor.id, label: actor.name });
+  });
+  refresh();
   return { ok: true };
 }
