@@ -6,6 +6,6 @@ export const DEFAULT_SHOP = { nameEn: "Prime Gellery", nameBn: "প্রাই�
 export const getShop = cache(async () => {
   const row = await db.shopSettings.findUnique({ where: { id: 1 } });
   return (
-    row ?? { ...DEFAULT_SHOP, address: null, phone: null, receiptFooter: null, receiptLocale: "en" }
+    row ?? { ...DEFAULT_SHOP, address: null, phone: null, receiptFooter: null, receiptLocale: "en", labelWidth: 50, labelHeight: 25 }
   );
 });

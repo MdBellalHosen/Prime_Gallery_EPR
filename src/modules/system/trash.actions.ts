@@ -8,6 +8,7 @@ import { assertAdminLeft, LastAdminError, lockAdmins } from "@/modules/access/ad
 import { clearAttempts, registerAttempt } from "@/modules/access/login-limit";
 import { can } from "@/modules/access/permissions";
 import { getActor, requestInfo, type Actor } from "@/modules/access/session";
+import { removePhotoFiles } from "@/modules/catalog/photo-files";
 import { writeAudit } from "./audit";
 import { fail, type Result } from "./result";
 import { listTrash, moveToTrash, planDelete, purgeTrash, restoreRows } from "./trash";
@@ -72,7 +73,7 @@ export async function confirmDelete(
         entity,
         entityId: plan.remove.length === 1 ? plan.remove[0].id : undefined,
         label: plan.remove.length === 1 ? plan.remove[0].label : undefined,
-        after: { count: plan.remove.length, names: plan.remove.map((r) => r.label) },
+        after: { count: plan.remove.length, ...(plan.pairs && { pairs: plan.pairs }), names: plan.remove.map((r) => r.label) },
       });
       return { ok: true, batchId: batch.id, count: plan.remove.length };
     });
@@ -124,11 +125,12 @@ export async function emptyTrash(password: string): Promise<Result<{ count: numb
   if (!account?.password || !(await verifyPassword({ hash: account.password, password: String(password) })))
     return fail("wrongPassword");
   await clearAttempts(db, key, request.ip);
-  const count = await db.$transaction(async (tx) => {
-    const n = await purgeTrash(tx, new Date());
-    await writeAudit(tx, actor, request, { action: "trash.empty", entity: "trash", after: { count: n } });
-    return n;
+  const { count, files } = await db.$transaction(async (tx) => {
+    const gone = await purgeTrash(tx, new Date());
+    await writeAudit(tx, actor, request, { action: "trash.empty", entity: "trash", after: { count: gone.count } });
+    return gone;
   });
+  await removePhotoFiles(files);
   refresh();
   return { ok: true, count };
 }

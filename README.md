@@ -2,13 +2,14 @@
 
 A web-based POS and ERP made for one kind of shop: a shoe showroom. It tracks every shoe by **article, colour, size and pair**, and runs sales, exchange, stock, buying, dues, cash and profit in one place.
 
-> **Status: in development.** Milestone **M0 Base** is ready. The full plan is in [PRD.md](./PRD.md).
+> **Status: in development.** Milestones **M0 Base** and **M1 Shoes** are ready. The full plan is in [PRD.md](./PRD.md).
 
 | Milestone | State |
 |---|---|
 | M0 Base: login, staff, roles, English/Bangla, light/dark, Delete all, Trash, audit log | Ready |
-| M1 Shoes: articles, colours, sizes, labels | Next |
-| M2 to M7 | Planned |
+| M1 Shoes: articles, colour × size stock, size charts, photos, Excel import and export, barcode labels | Ready |
+| M2 Stock in: suppliers, purchases, carton entry, rack locations | Next |
+| M3 to M7 | Planned |
 
 ## Why not a normal POS?
 
@@ -63,7 +64,7 @@ Every requirement, with its ID and phase, is in [PRD.md, section 6](./PRD.md#6-f
 | Database | PostgreSQL, Prisma |
 | Login | Better Auth |
 | Language / mode | next-intl (English, Bangla), CSS `light-dark()` with a cookie |
-| Files | S3-compatible storage (for example Cloudflare R2) |
+| Photos | A folder on the server, made smaller with sharp |
 | Tests | Vitest, Playwright |
 | Deploy | Docker Compose, Nginx |
 
@@ -120,7 +121,25 @@ pnpm dev
 
 Open `http://localhost:3000` and log in with the email or mobile number from step 6.
 
-There is no default login. Step 6 also adds the shop settings and seven ready roles. On a computer without pnpm, run `corepack enable` first.
+There is no default login. Step 6 also adds the shop settings, seven ready roles, and starting lists of categories, colours, size charts and materials. On a computer without pnpm, run `corepack enable` first.
+
+### After pulling new code
+
+```bash
+git pull
+pnpm install
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
+
+`pnpm db:seed` only fills what is missing. It does not bring back a list you have changed.
+
+### Adding your shoes
+
+- **One by one:** Shoes → Add shoe. Choose colours and sizes, type the pairs, save.
+- **From Excel:** Shoes → Import. Download the template, fill one row per colour and size, upload it. Mistakes are listed with their row number, and nothing is saved until every row is right.
+- **Labels:** open a shoe → Print labels. The sticker size is in Settings (50 × 25 mm at first). In the print window choose the label printer, 100% scale and no margins.
 
 ## Environment variables
 
@@ -130,7 +149,7 @@ There is no default login. Step 6 also adds the shop settings and seven ready ro
 | `BETTER_AUTH_SECRET` | Yes | Long random text. `.env.example` shows how to create it |
 | `BETTER_AUTH_URL` | Yes | Site address, for example `http://localhost:3000` |
 | `TEST_DATABASE_URL` | For tests | A separate database whose name ends in `test`. The tests empty it |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | From M1 | Shoe photos |
+| `UPLOAD_DIR` | No | Folder for shoe photos. Normally `data/uploads`. Include it in the backup |
 | `SMS_API_URL`, `SMS_API_KEY` | Phase 2 | SMS provider |
 | `SENTRY_DSN` | Before go-live | Error tracking |
 
@@ -147,11 +166,11 @@ Never commit `.env`. Shop name, logo, VAT and exchange rules are changed in **Se
 | `pnpm test` | Unit and integration tests |
 | `pnpm test:e2e` | Browser tests, after `pnpm build`. First time: `pnpm exec playwright install chromium` |
 | `pnpm db:migrate` | Bring the database up to date |
-| `pnpm db:seed` | Add missing default roles and shop settings |
+| `pnpm db:seed` | Add missing default roles, shop settings and shoe lists |
 | `pnpm prisma migrate dev` | Make a migration after changing `schema.prisma` |
 | `pnpm prisma studio` | Look at the database |
 | `pnpm owner:create` | Create an owner account |
-| `pnpm trash:purge` | Delete what has been in Trash for 30 days. Run it once a day |
+| `pnpm trash:purge` | Delete what has been in Trash for 30 days, with its photos. Run it once a day |
 
 ## Project structure
 
@@ -162,13 +181,15 @@ Prime_Gallery_EPR/
 ├── src/
 │   ├── app/
 │   │   ├── (auth)/login/   Login
-│   │   └── (admin)/        Dashboard, staff, roles, trash, audit, settings, account
+│   │   └── (admin)/        Dashboard, shoes, lists, staff, roles, trash, audit, settings, account
 │   ├── components/
 │   │   ├── ui/             Buttons, fields, dialogs
 │   │   ├── layout/         Menu, top bar, language and theme switches
 │   │   └── data-list/      The shared list: search, select, Delete all, Undo
 │   ├── modules/            One folder per business area
 │   │   ├── access/         Login, staff, roles, permissions
+│   │   ├── catalog/        Shoes, colours, sizes, lists, photos, import
+│   │   ├── inventory/      Stock balance and movements
 │   │   ├── shop/           Shop settings
 │   │   └── system/         Audit log, Trash
 │   ├── i18n/               Language settings
@@ -180,7 +201,7 @@ Prime_Gallery_EPR/
 └── README.md
 ```
 
-New areas (catalog, inventory, sales, purchasing, customers, accounts) get their own folder in `src/modules/` with their milestone.
+New areas (sales, purchasing, customers, accounts) get their own folder in `src/modules/` with their milestone.
 
 ## Rules for developers
 
@@ -206,7 +227,7 @@ New areas (catalog, inventory, sales, purchasing, customers, accounts) get their
 The server files (app image, Nginx, HTTPS, backup) come with milestone M7. Before opening the shop with it:
 
 - [ ] HTTPS works and debug output is off
-- [ ] Daily backup runs, and one restore has been tested
+- [ ] Daily backup of the database and the photo folder runs, and one restore has been tested
 - [ ] Owner has two-step login (not built yet)
 - [ ] VAT setting confirmed with a VAT consultant or NBR
 - [ ] Scanner, receipt printer and label printer tested in the showroom

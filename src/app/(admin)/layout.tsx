@@ -12,6 +12,8 @@ import { getShop } from "@/modules/shop/settings";
 
 const NAV: [NavKey, Permission | null][] = [
   ["dashboard", null],
+  ["shoes", "products.manage"],
+  ["lists", "products.manage"],
   ["staff", "users.manage"],
   ["roles", "roles.manage"],
   ["trash", "bulk.delete"],

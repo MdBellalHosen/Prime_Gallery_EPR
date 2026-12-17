@@ -22,6 +22,8 @@ export default async function SettingsPage() {
               phone: shop.phone ?? "",
               receiptFooter: shop.receiptFooter ?? "",
               receiptLocale: shop.receiptLocale,
+              labelWidth: String(shop.labelWidth),
+              labelHeight: String(shop.labelHeight),
             }}
           />
         </Card>

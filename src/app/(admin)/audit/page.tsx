@@ -14,7 +14,7 @@ import { requireActor } from "@/modules/access/session";
 
 type FieldKey = keyof typeof messages.auditField;
 
-async function Details({ value }: { value: Prisma.JsonValue }) {
+async function Details({ value, seesCost }: { value: Prisma.JsonValue; seesCost: boolean }) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const [t, tp, locale] = await Promise.all([getTranslations("auditField"), getTranslations("permission"), getLocale()]);
   const show = (v: unknown): string => {
@@ -24,7 +24,8 @@ async function Details({ value }: { value: Prisma.JsonValue }) {
     if (typeof v === "number") return formatNumber(v, locale);
     return String(v);
   };
-  return Object.entries(value).map(([key, v]) => (
+  const entries = Object.entries(value).filter(([key]) => seesCost || key !== "purchasePrice");
+  return entries.map(([key, v]) => (
     <p key={key} className="max-w-md break-words">
       <span className="text-muted">{t.has(key as FieldKey) ? t(key as FieldKey) : key}</span> {show(v)}
     </p>
@@ -34,6 +35,7 @@ async function Details({ value }: { value: Prisma.JsonValue }) {
 export default async function AuditPage({ searchParams }: { searchParams: ListSearch }) {
   const actor = await requireActor();
   if (!can(actor, "audit.view")) return <NoAccess />;
+  const seesCost = can(actor, "cost.view");
   const [t, tl, locale, search] = await Promise.all([
     getTranslations("audit"),
     getTranslations("list"),
@@ -87,10 +89,10 @@ export default async function AuditPage({ searchParams }: { searchParams: ListSe
                     <AuditLine entry={entry} />
                   </td>
                   <td>
-                    <Details value={entry.before} />
+                    <Details value={entry.before} seesCost={seesCost} />
                   </td>
                   <td>
-                    <Details value={entry.after} />
+                    <Details value={entry.after} seesCost={seesCost} />
                   </td>
                   <td className="whitespace-nowrap text-muted tabular-nums">{entry.ip}</td>
                 </tr>

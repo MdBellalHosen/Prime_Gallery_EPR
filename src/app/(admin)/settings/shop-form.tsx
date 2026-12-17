@@ -31,6 +31,8 @@ export function ShopForm({ shop }: { shop: Shop }) {
           phone: text("phone"),
           receiptFooter: text("receiptFooter"),
           receiptLocale: text("receiptLocale") as ShopInput["receiptLocale"],
+          labelWidth: text("labelWidth"),
+          labelHeight: text("labelHeight"),
         });
         setSaved(result.ok);
         if (!result.ok) {
@@ -67,6 +69,12 @@ export function ShopForm({ shop }: { shop: Shop }) {
       <div className="sm:col-span-2">
         <TextField label={t("receiptFooter")} name="receiptFooter" defaultValue={shop.receiptFooter} />
       </div>
+      <div className="border-t border-line pt-4 sm:col-span-2">
+        <h3 className="text-lg font-bold">{t("labelSize")}</h3>
+        <p className="text-muted">{t("labelHint")}</p>
+      </div>
+      <TextField label={t("labelWidth")} name="labelWidth" inputMode="numeric" defaultValue={shop.labelWidth} error={fields.labelWidth} />
+      <TextField label={t("labelHeight")} name="labelHeight" inputMode="numeric" defaultValue={shop.labelHeight} error={fields.labelHeight} />
       <div className="flex flex-col gap-3 sm:col-span-2">
         <ErrorAlert error={error} />
         <div className="flex items-center justify-end gap-4">

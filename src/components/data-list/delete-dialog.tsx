@@ -59,6 +59,7 @@ export function DeleteDialog({ entity, scope, plan, typeWord, onClose, onDeleted
         }}
       >
         {count > 0 && <p>{t(single ? "toTrashOne" : "toTrash", { days })}</p>}
+        {plan.pairs > 0 && <p className="font-semibold">{t("stock", { count: plan.pairs })}</p>}
         {plan.skipped.length > 0 && (
           <div className="rounded-control bg-surface-2 p-4">
             <p className="font-semibold">{t("skipped", { count: formatNumber(plan.skipped.length, locale) })}</p>
