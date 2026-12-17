@@ -13,7 +13,7 @@ import { saveRole } from "@/modules/access/roles.actions";
 import type { ErrorKey } from "@/modules/system/result";
 
 type Props = {
-  role: { id: string | null; nameEn: string; nameBn: string; permissions: string[] };
+  role: { id: string | null; nameEn: string; nameBn: string; maxDiscount: number; permissions: string[] };
   /** Permissions this user may give. `null` means all of them. */
   grantable: string[] | null;
   locked: boolean;
@@ -37,6 +37,7 @@ export function RoleForm({ role, grantable, locked }: Props) {
         const result = await saveRole(role.id, {
           nameEn: String(form.get("nameEn")),
           nameBn: String(form.get("nameBn")),
+          maxDiscount: String(form.get("maxDiscount") ?? "0"),
           permissions: form.getAll("permission").map(String),
         });
         if (result.ok) router.push("/roles");
@@ -65,6 +66,17 @@ export function RoleForm({ role, grantable, locked }: Props) {
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField label={t("nameEn")} name="nameEn" defaultValue={role.nameEn} error={fields.nameEn} required />
             <TextField label={t("nameBn")} name="nameBn" defaultValue={role.nameBn} lang="bn" />
+            {!locked && (
+              <TextField
+                label={t("maxDiscount")}
+                name="maxDiscount"
+                inputMode="numeric"
+                defaultValue={role.maxDiscount}
+                hint={t("maxDiscountHint")}
+                error={fields.maxDiscount}
+                autoComplete="off"
+              />
+            )}
           </div>
         </Card>
         <div className="grid gap-4.5 md:grid-cols-2 2xl:grid-cols-4">

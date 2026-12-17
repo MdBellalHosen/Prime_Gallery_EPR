@@ -12,6 +12,9 @@ import { getShop } from "@/modules/shop/settings";
 
 const NAV: [NavKey, Permission | Permission[] | null][] = [
   ["dashboard", null],
+  ["pos", "pos.access"],
+  ["sales", ["shift.own", "shift.all", "reports.view", "sales.void"]],
+  ["cash", ["shift.own", "shift.all"]],
   ["shoes", "products.manage"],
   ["stock", "inventory.manage"],
   ["purchases", ["suppliers.manage", "inventory.manage"]],
@@ -39,7 +42,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       </a>
       <Nav shopName={(locale === "bn" && shop.nameBn) || shop.nameEn} items={items} />
       <div className="flex min-w-0 flex-1 flex-col gap-5 p-4 md:px-6 md:py-5">
-        <header className="flex flex-wrap items-center justify-end gap-1 sm:gap-3">
+        <header className="flex print:hidden flex-wrap items-center justify-end gap-1 sm:gap-3">
           <LanguageSwitch />
           <ThemeSwitch />
           <Link

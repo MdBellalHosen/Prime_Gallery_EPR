@@ -3,7 +3,9 @@ import { Page } from "@/components/layout/page";
 import { Card } from "@/components/ui/card";
 import { LanguageSwitch, ThemeSwitch } from "@/components/layout/switches";
 import { requireActor } from "@/modules/access/session";
+import { can } from "@/modules/access/permissions";
 import { PasswordForm } from "./password-form";
+import { PinForm } from "./pin-form";
 
 export default async function AccountPage() {
   const actor = await requireActor();
@@ -20,6 +22,11 @@ export default async function AccountPage() {
         <Card title={t("changePassword")} intro={t("otherLogins")}>
           <PasswordForm />
         </Card>
+        {(can(actor, "discount.approve") || can(actor, "price.belowMinimum")) && (
+          <Card title={t("pin")} intro={t("pinIntro")}>
+            <PinForm hasPin={actor.hasPin} />
+          </Card>
+        )}
       </div>
     </Page>
   );

@@ -13,7 +13,7 @@ import { can } from "@/modules/access/permissions";
 import { requireActor } from "@/modules/access/session";
 import { buys, editsPurchase, pays, receives, sendsBack, seesDue, seesPurchases, seesSuppliers } from "@/modules/purchasing/access";
 import { dues } from "@/modules/purchasing/ledger";
-import { fromPoisha, toPoisha } from "@/modules/purchasing/math";
+import { fromPoisha, toPoisha } from "@/lib/poisha";
 import { billOf } from "@/modules/purchasing/sync";
 import { loadPurchase } from "@/modules/purchasing/view";
 import { Due } from "../../suppliers/due";
