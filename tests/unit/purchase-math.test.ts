@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rackCodes } from "@/modules/inventory/racks";
-import { fromPoisha, sumBill, toPoisha } from "@/modules/purchasing/math";
+import { fromPoisha, toPoisha } from "@/lib/poisha";
+import { sumBill } from "@/modules/purchasing/math";
 
 const bill = (more: Partial<Parameters<typeof sumBill>[0]> = {}) =>
   sumBill({ lines: [{ pairs: 36, unitCost: 150000 }], discount: 0, vat: 0, transport: 0, transportInBill: true, ...more });
