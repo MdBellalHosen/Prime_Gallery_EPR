@@ -63,6 +63,7 @@ test("language and dark mode change at once, keep the open form, and follow the 
   await page.getByRole("button", { name: "ডার্ক" }).click();
   await expect(page.locator("html")).toHaveCSS("background-color", "rgb(14, 20, 32)");
   await expect(page.getByRole("button", { name: "ডার্ক" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "থিম" })).toHaveAttribute("aria-busy", "false");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
@@ -74,6 +75,16 @@ test("language and dark mode change at once, keep the open form, and follow the 
 
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+});
+
+test("dark mode stays after a reload, even when the server did not answer", async ({ page }) => {
+  await page.goto("/login");
+  await page.route("**/login", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await page.getByRole("button", { name: "Dark" }).click();
+  await expect(page.getByRole("group", { name: "Appearance" })).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Log in");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
 test("saves shop details with a checked mobile number", async ({ page }) => {
