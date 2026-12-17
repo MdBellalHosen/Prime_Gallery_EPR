@@ -1,9 +1,19 @@
-import { Prisma } from "@/generated/prisma/client";
+import { Prisma, type MovementType, type PairStatus } from "@/generated/prisma/client";
 import type { Tx } from "@/lib/db";
 
 type Decimal = Prisma.Decimal;
+type Who = { id: string; name: string };
 
+/** Somebody else changed these pairs after the screen was opened. */
 export class StockChangedError extends Error {}
+/** More pairs would leave than there are. */
+export class NotEnoughPairsError extends Error {}
+
+/** PRD 5.3: sellable = available + display. */
+export const SELLABLE: PairStatus[] = ["available", "display"];
+
+/** Every status except reserved: those pairs are promised to a customer. */
+export const NOT_PROMISED: PairStatus[] = ["available", "display", "damaged", "mismatched", "claim", "repair"];
 
 /** (old pairs × old cost + new pairs × new cost) ÷ all pairs, PRD section 8. */
 export function weightedAverage(oldPairs: number, oldCost: Decimal | null, newPairs: number, newCost: Decimal | null) {
@@ -14,6 +24,14 @@ export function weightedAverage(oldPairs: number, oldCost: Decimal | null, newPa
     .plus(newCost.times(newPairs))
     .dividedBy(oldPairs + newPairs)
     .toDecimalPlaces(2);
+}
+
+/** The opposite: takes a delivery out of the average again. */
+export function averageWithout(pairs: number, average: Decimal | null, gone: number, goneCost: Decimal) {
+  if (!average || pairs <= gone) return average;
+  const rest = average.times(pairs).minus(goneCost.times(gone)).dividedBy(pairs - gone).toDecimalPlaces(2);
+  // After sales in between the old average can be too small to take this out of.
+  return rest.isPositive() ? rest : average;
 }
 
 export async function defaultLocation(tx: Tx) {
@@ -27,57 +45,203 @@ export async function defaultLocation(tx: Tx) {
   return tx.location.create({ data: { branchId: branch.id, code: "Store", isDefault: true } });
 }
 
+type Why = {
+  type: MovementType;
+  refId?: string;
+  refLabel?: string;
+  note?: string | null;
+  /** Cost of one pair. Only `put` with a cost changes the average. */
+  unitCost?: Decimal | null;
+};
+type Place = { locationId: string; status: PairStatus; pairs: number };
+type Shelf = { average: Decimal | null; firstAverage: Decimal | null; places: Place[]; touched: Set<Place>; isNew: boolean };
+
+/**
+ * The only way to change stock. `openStock` locks the sizes, so two people cannot take the same pair.
+ * Every change becomes a movement, and the balance stays equal to the sum of the movements.
+ * Nothing is written before `save`.
+ */
+export class StockBook {
+  private movements: Prisma.StockMovementCreateManyInput[] = [];
+
+  constructor(
+    private readonly tx: Tx,
+    private readonly who: Who,
+    private readonly shelves: Map<string, Shelf>,
+    readonly fallbackId: string,
+  ) {}
+
+  private shelf(variantId: string) {
+    const shelf = this.shelves.get(variantId);
+    if (!shelf) throw new StockChangedError();
+    return shelf;
+  }
+
+  has(variantId: string) {
+    return this.shelves.has(variantId);
+  }
+  isNew(variantId: string) {
+    return this.shelf(variantId).isNew;
+  }
+  total(variantId: string) {
+    return this.shelf(variantId).places.reduce((sum, p) => sum + p.pairs, 0);
+  }
+  at(variantId: string, locationId: string, status: PairStatus) {
+    return this.shelf(variantId).places.find((p) => p.locationId === locationId && p.status === status)?.pairs ?? 0;
+  }
+  /** The rack where most good pairs of this size are, or the default place. */
+  home(variantId: string) {
+    const best = this.shelf(variantId)
+      .places.filter((p) => p.status === "available" && p.pairs > 0)
+      .sort((a, b) => b.pairs - a.pairs)[0];
+    return best?.locationId ?? this.fallbackId;
+  }
+
+  private change(variantId: string, locationId: string, status: PairStatus, pairs: number, why: Why) {
+    const shelf = this.shelf(variantId);
+    let place = shelf.places.find((p) => p.locationId === locationId && p.status === status);
+    if (!place) shelf.places.push((place = { locationId, status, pairs: 0 }));
+    place.pairs += pairs;
+    shelf.touched.add(place);
+    this.movements.push({
+      variantId,
+      locationId,
+      status,
+      pairs,
+      type: why.type,
+      unitCost: why.unitCost ?? shelf.average,
+      refId: why.refId,
+      refLabel: why.refLabel,
+      note: why.note,
+      actorId: this.who.id,
+      actorName: this.who.name,
+    });
+  }
+
+  put(variantId: string, locationId: string, status: PairStatus, pairs: number, why: Why) {
+    if (pairs <= 0) return;
+    const shelf = this.shelf(variantId);
+    const before = this.total(variantId);
+    this.change(variantId, locationId, status, pairs, why);
+    if (why.unitCost) shelf.average = weightedAverage(before, shelf.average, pairs, why.unitCost);
+  }
+
+  /** Takes pairs of one status, from `first` if given and then from the fullest rack. Returns where they were. */
+  take(variantId: string, status: PairStatus, pairs: number, why: Why, first?: string) {
+    let left = pairs;
+    const places = this.shelf(variantId)
+      .places.filter((p) => p.status === status && p.pairs > 0)
+      .sort((a, b) => Number(b.locationId === first) - Number(a.locationId === first) || b.pairs - a.pairs);
+    const taken: { locationId: string; pairs: number }[] = [];
+    for (const place of places) {
+      const now = Math.min(left, place.pairs);
+      if (now <= 0) break;
+      this.change(variantId, place.locationId, status, -now, why);
+      taken.push({ locationId: place.locationId, pairs: now });
+      left -= now;
+    }
+    if (left > 0) throw new NotEnoughPairsError();
+    return taken;
+  }
+
+  /** Takes pairs from exactly this rack. */
+  takeFrom(variantId: string, locationId: string, status: PairStatus, pairs: number, why: Why) {
+    if (pairs > this.at(variantId, locationId, status)) throw new NotEnoughPairsError();
+    if (pairs > 0) this.change(variantId, locationId, status, -pairs, why);
+  }
+
+  placesOf(variantId: string, status: PairStatus) {
+    return this.shelf(variantId).places.filter((p) => p.status === status && p.pairs > 0).map((p) => ({ ...p }));
+  }
+
+  /** Takes a delivery back out: the pairs, and what they cost. Good pairs first, then those set aside. */
+  takeDelivery(variantId: string, pairs: number, cost: Decimal, why: Why, first?: string) {
+    const shelf = this.shelf(variantId);
+    const average = averageWithout(this.total(variantId), shelf.average, pairs, cost);
+    let left = pairs;
+    for (const status of NOT_PROMISED) {
+      const now = Math.min(left, shelf.places.filter((p) => p.status === status).reduce((sum, p) => sum + Math.max(0, p.pairs), 0));
+      if (now > 0) this.take(variantId, status, now, { ...why, unitCost: cost }, first);
+      left -= now;
+    }
+    if (left > 0) throw new NotEnoughPairsError();
+    shelf.average = average;
+  }
+
+  /** The bill was corrected. Only pairs that are still here get the new cost. */
+  correctCost(variantId: string, pairs: number, oldCost: Decimal, newCost: Decimal) {
+    const shelf = this.shelf(variantId);
+    const here = this.total(variantId);
+    if (!shelf.average || here <= 0) return;
+    const next = shelf.average
+      .plus(newCost.minus(oldCost).times(Math.min(pairs, here)).dividedBy(here))
+      .toDecimalPlaces(2);
+    if (!next.isNegative()) shelf.average = next;
+  }
+
+  async save() {
+    if (this.movements.length) await this.tx.stockMovement.createMany({ data: this.movements });
+    for (const [variantId, shelf] of this.shelves) {
+      for (const { locationId, status, pairs } of shelf.touched) {
+        const key = { variantId, locationId, status };
+        await this.tx.stockBalance.upsert({
+          where: { variantId_locationId_status: key },
+          update: { pairs },
+          create: { ...key, pairs },
+        });
+      }
+      if (shelf.average && !shelf.firstAverage?.equals(shelf.average))
+        await this.tx.variant.update({ where: { id: variantId }, data: { averageCost: shelf.average } });
+      shelf.touched.clear();
+      shelf.firstAverage = shelf.average;
+    }
+    const written = this.movements.length;
+    this.movements = [];
+    return written;
+  }
+}
+
+export async function openStock(tx: Tx, who: Who, variantIds: string[]) {
+  const ids = [...new Set(variantIds)];
+  const shelves = new Map<string, Shelf>();
+  if (ids.length) {
+    // Always in the same order, so two bookings wait for each other instead of blocking each other.
+    await tx.$queryRaw`SELECT id FROM variants WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+    const variants = await tx.variant.findMany({
+      where: { id: { in: ids } },
+      include: { balances: true, movements: { take: 1, select: { id: true } } },
+    });
+    for (const v of variants)
+      shelves.set(v.id, {
+        average: v.averageCost,
+        firstAverage: v.averageCost,
+        places: v.balances.map(({ locationId, status, pairs }) => ({ locationId, status, pairs })),
+        touched: new Set(),
+        isNew: !v.movements.length,
+      });
+  }
+  return new StockBook(tx, who, shelves, (await defaultLocation(tx)).id);
+}
+
 export type StockEdit = {
   variantId: string;
-  /** The number the user saw. If it is no longer true, nothing is saved. */
+  /** All pairs of this size the user saw. If that is no longer true, nothing is saved. */
   was: number;
   now: number;
   unitCost: Decimal | null;
 };
 
-/**
- * The only way to change stock. Writes a movement for every change and keeps the balance equal to their sum.
- * The variant rows are locked, so two people cannot change the same pair at once.
- */
-export async function setStock(tx: Tx, actor: { id: string; name: string }, edits: StockEdit[]) {
+/** Sets how many pairs of a size there are, from the shoe form or a file. New pairs go where this size already is. */
+export async function setStock(tx: Tx, who: Who, edits: StockEdit[]) {
   const changes = edits.filter((e) => e.was !== e.now);
   if (!changes.length) return 0;
-  const ids = changes.map((e) => e.variantId);
-  await tx.$queryRaw`SELECT id FROM variants WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
-  const location = await defaultLocation(tx);
-  const variants = await tx.variant.findMany({
-    where: { id: { in: ids } },
-    include: { balances: true, _count: { select: { movements: true } } },
-  });
-
-  for (const edit of changes) {
-    const variant = variants.find((v) => v.id === edit.variantId);
-    const key = { variantId: edit.variantId, locationId: location.id, status: "available" as const };
-    const here = variant?.balances.find((b) => b.locationId === location.id && b.status === "available")?.pairs ?? 0;
-    if (!variant || here !== edit.was) throw new StockChangedError();
-    const pairs = edit.now - edit.was;
-    await tx.stockMovement.create({
-      data: {
-        ...key,
-        type: variant._count.movements ? "adjust" : "opening",
-        pairs,
-        unitCost: pairs > 0 ? edit.unitCost : variant.averageCost,
-        actorId: actor.id,
-        actorName: actor.name,
-      },
-    });
-    await tx.stockBalance.upsert({
-      where: { variantId_locationId_status: key },
-      update: { pairs: edit.now },
-      create: { ...key, pairs: edit.now },
-    });
-    if (pairs > 0) {
-      const all = variant.balances.reduce((sum, b) => sum + b.pairs, 0);
-      await tx.variant.update({
-        where: { id: variant.id },
-        data: { averageCost: weightedAverage(all, variant.averageCost, pairs, edit.unitCost) },
-      });
-    }
+  const book = await openStock(tx, who, changes.map((e) => e.variantId));
+  for (const { variantId, was, now, unitCost } of changes) {
+    if (!book.has(variantId) || book.total(variantId) !== was) throw new StockChangedError();
+    const type = book.isNew(variantId) ? "opening" : "adjust";
+    if (now > was) book.put(variantId, book.home(variantId), "available", now - was, { type, unitCost });
+    else book.take(variantId, "available", was - now, { type });
   }
+  await book.save();
   return changes.length;
 }
