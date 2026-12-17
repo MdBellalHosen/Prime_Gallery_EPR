@@ -1,0 +1,348 @@
+{
+  "app": {
+    "title": "Prime Gellery ERP",
+    "mainMenu": "Main menu",
+    "skip": "Skip to content",
+    "close": "Close"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "staff": "Staff",
+    "roles": "Roles",
+    "trash": "Trash",
+    "audit": "Audit log",
+    "settings": "Settings"
+  },
+  "look": {
+    "language": "Language",
+    "appearance": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Same as device"
+  },
+  "login": {
+    "title": "Log in",
+    "intro": "Use the email or mobile number the Admin gave you.",
+    "identifier": "Email or mobile number",
+    "password": "Password",
+    "showPassword": "Show password",
+    "submit": "Log in",
+    "forgot": "Forgot your password? Ask the Admin to set a new one."
+  },
+  "account": {
+    "title": "My account",
+    "open": "My account",
+    "logout": "Log out",
+    "lookIntro": "Saved for you, on every computer you use.",
+    "languageNote": "Size, article, barcode and invoice numbers stay in English digits, as on the box.",
+    "changePassword": "Change password",
+    "current": "Current password",
+    "next": "New password",
+    "nextHint": "10 characters or more",
+    "otherLogins": "Other computers will be logged out.",
+    "saved": "Password changed"
+  },
+  "dashboard": {
+    "morning": "Good morning, {name}",
+    "afternoon": "Good afternoon, {name}",
+    "evening": "Good evening, {name}",
+    "setup": "Get the shop ready",
+    "setupDone": "The basic setup is complete.",
+    "stepShop": "Add the shop address and mobile number",
+    "stepShopWhy": "They are printed on every receipt.",
+    "stepStaff": "Add your staff",
+    "stepStaffWhy": "Each person gets their own login, so the audit log shows who did what.",
+    "stepRoles": "Check what each role can do",
+    "stepRolesWhy": "Seven roles are ready. You can change them or add more.",
+    "open": "Open",
+    "done": "Done",
+    "recent": "Latest activity",
+    "allActivity": "See the full audit log",
+    "noAccess": "Your screens will appear in the menu as the Admin gives you access."
+  },
+  "staff": {
+    "title": "Staff",
+    "add": "Add staff",
+    "editTitle": "Edit {name}",
+    "search": "Search name, email or mobile",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Mobile number",
+    "role": "Role",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "canLogin": "Can log in",
+    "password": "Password",
+    "newPassword": "New password",
+    "newPasswordHint": "Leave empty to keep the old one",
+    "passwordHint": "10 characters or more. Give it to the person yourself.",
+    "optional": "Optional",
+    "you": "You",
+    "empty": "No staff yet. Add your first one.",
+    "chooseRole": "Choose a role"
+  },
+  "roles": {
+    "title": "Roles",
+    "add": "Add role",
+    "editTitle": "Edit role: {name}",
+    "search": "Search roles",
+    "name": "Role",
+    "nameEn": "Name in English",
+    "nameBn": "Name in Bangla",
+    "people": "Staff",
+    "permissions": "Permissions",
+    "all": "Everything",
+    "countOf": "{count} of {total}",
+    "adminNote": "The Admin role can do everything. It cannot be changed or deleted.",
+    "limitNote": "You can only give permissions that you have yourself.",
+    "empty": "No roles found.",
+    "back": "Back to roles"
+  },
+  "permissionGroup": {
+    "sell": "Selling",
+    "stock": "Shoes and stock",
+    "money": "People and money",
+    "system": "System"
+  },
+  "permission": {
+    "pos": {
+      "access": "Use the POS"
+    },
+    "discount": {
+      "apply": "Give a discount",
+      "approve": "Approve a discount above the limit"
+    },
+    "price": {
+      "override": "Change the selling price",
+      "belowMinimum": "Sell below the minimum price"
+    },
+    "returns": {
+      "process": "Do exchanges and returns"
+    },
+    "exchange": {
+      "approveLate": "Approve a late exchange"
+    },
+    "shift": {
+      "own": "Open and close own shift",
+      "all": "Manage all shifts"
+    },
+    "sales": {
+      "void": "Void a sale"
+    },
+    "categories": {
+      "manage": "Manage categories"
+    },
+    "products": {
+      "manage": "Manage shoes"
+    },
+    "suppliers": {
+      "manage": "Manage suppliers"
+    },
+    "inventory": {
+      "manage": "Manage stock",
+      "approveCount": "Approve a stock count",
+      "negative": "Sell when stock is zero",
+      "status": "Change the status of a pair"
+    },
+    "service": {
+      "manage": "Manage warranty and repair"
+    },
+    "customers": {
+      "manage": "Manage customers"
+    },
+    "ledgers": {
+      "manage": "Manage dues and ledgers"
+    },
+    "expenses": {
+      "manage": "Manage expenses"
+    },
+    "offers": {
+      "manage": "Manage offers"
+    },
+    "cost": {
+      "view": "See cost and profit"
+    },
+    "reports": {
+      "view": "See and export reports"
+    },
+    "commission": {
+      "own": "See own commission",
+      "all": "See all commissions"
+    },
+    "settings": {
+      "manage": "Change settings"
+    },
+    "users": {
+      "manage": "Manage staff"
+    },
+    "roles": {
+      "manage": "Manage roles"
+    },
+    "audit": {
+      "view": "See the audit log"
+    },
+    "bulk": {
+      "delete": "Delete many at once, and restore"
+    }
+  },
+  "list": {
+    "search": "Search",
+    "clear": "Clear search",
+    "total": "{count} in total",
+    "matching": "{count} matching",
+    "noMatch": "Nothing matches “{q}”.",
+    "selectAll": "Select all on this page",
+    "select": "Select {name}",
+    "action": "Edit or delete",
+    "edit": "Edit",
+    "delete": "Delete",
+    "editName": "Edit {name}",
+    "deleteName": "Delete {name}",
+    "deleteSelected": "Delete selected",
+    "deleteSelectedCount": "Delete selected ({count})",
+    "deleteAll": "Delete all",
+    "deleteMatching": "Delete all {count} matching",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {pages}"
+  },
+  "delete": {
+    "title": "Delete {count}?",
+    "titleOne": "Delete {name}?",
+    "titleNone": "Nothing can be deleted",
+    "toTrash": "They move to Trash. You can restore them for {days} days.",
+    "toTrashOne": "It moves to Trash. You can restore it for {days} days.",
+    "skipped": "{count} will stay",
+    "typeWord": "Type {word} to confirm",
+    "confirm": "Delete {count}",
+    "confirmOne": "Delete",
+    "cancel": "Cancel",
+    "moved": "{count} moved to Trash",
+    "undo": "Undo",
+    "undone": "{count} restored"
+  },
+  "skip": {
+    "self": "This is you",
+    "higherRole": "Has more access than you",
+    "adminRole": "The Admin role cannot be deleted",
+    "roleInUse": "Staff still have this role",
+    "roleInTrash": "Restore the role first"
+  },
+  "trash": {
+    "title": "Trash",
+    "intro": "Deleted records stay here for {days} days.",
+    "empty": "Trash is empty.",
+    "restore": "Restore",
+    "restoreName": "Restore {name}",
+    "restoreAll": "Restore all {count}",
+    "deletedBy": "Deleted by {name}, {date}",
+    "daysLeft": "{days} days left",
+    "emptyTrash": "Empty Trash",
+    "emptyTitle": "Delete everything in Trash for good?",
+    "emptyWarning": "This cannot be undone.",
+    "emptyPassword": "Your password",
+    "emptyConfirm": "Delete for good"
+  },
+  "entity": {
+    "user": "Staff",
+    "role": "Role",
+    "settings": "Settings",
+    "session": "Login",
+    "trash": "Trash"
+  },
+  "audit": {
+    "title": "Audit log",
+    "intro": "Every change, with who and when. Nobody can edit or delete it.",
+    "when": "When",
+    "what": "What",
+    "device": "IP address",
+    "search": "Search person or record",
+    "empty": "Nothing recorded yet.",
+    "from": "Before",
+    "to": "After"
+  },
+  "auditAction": {
+    "login": "Logged in",
+    "login_blocked": "Login blocked, too many tries",
+    "logout": "Logged out",
+    "create": "Added",
+    "update": "Edited",
+    "password_change": "Changed own password",
+    "password_reset": "Set a new password",
+    "delete": "Deleted",
+    "restore": "Restored",
+    "trash_empty": "Emptied Trash"
+  },
+  "auditField": {
+    "name": "Name",
+    "email": "Email",
+    "phone": "Mobile",
+    "role": "Role",
+    "active": "Can log in",
+    "nameEn": "Name in English",
+    "nameBn": "Name in Bangla",
+    "permissions": "Permissions",
+    "address": "Address",
+    "receiptFooter": "Receipt last line",
+    "receiptLocale": "Receipt language",
+    "count": "Number",
+    "names": "Names",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "settings": {
+    "title": "Settings",
+    "shop": "Shop details",
+    "shopIntro": "Shown in the menu and printed on receipts.",
+    "nameEn": "Shop name in English",
+    "nameBn": "Shop name in Bangla",
+    "address": "Address",
+    "phone": "Mobile number",
+    "receiptFooter": "Last line of the receipt",
+    "receiptLocale": "Receipt language",
+    "both": "English and Bangla",
+    "english": "English",
+    "bangla": "Bangla"
+  },
+  "form": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Saved"
+  },
+  "noAccess": {
+    "title": "You do not have access to this page",
+    "body": "Ask the Admin if you need it for your work.",
+    "home": "Go to the dashboard"
+  },
+  "crash": {
+    "title": "Something went wrong",
+    "body": "Your saved data is safe. Try again. If it happens again, tell the Admin this number.",
+    "retry": "Try again",
+    "notFound": "This page does not exist"
+  },
+  "errors": {
+    "loginFailed": "The email, mobile number or password is not correct.",
+    "tooManyTries": "Too many tries. Wait 15 minutes, then try again.",
+    "signedOut": "You are logged out. Log in again.",
+    "notAllowed": "You do not have permission to do this.",
+    "notFound": "This record no longer exists.",
+    "checkForm": "Check the marked boxes.",
+    "required": "This is needed.",
+    "emailInvalid": "This email address is not correct.",
+    "phoneInvalid": "Use a Bangladesh mobile number, for example 01712345678.",
+    "passwordLength": "Use 10 to 128 characters.",
+    "wrongPassword": "This password is not correct.",
+    "alreadyUsed": "Already used by another record.",
+    "inTrash": "A record in Trash uses this. Restore it, or empty Trash.",
+    "roleTooHigh": "This role has more access than you have.",
+    "ownAccess": "You cannot change your own role or turn off your own login.",
+    "lastAdmin": "At least one active Admin must stay.",
+    "adminRole": "The Admin role cannot be changed.",
+    "listChanged": "The list changed while you were looking. Check it again.",
+    "nothingToDelete": "None of these can be deleted.",
+    "typeWord": "Type the word DELETE.",
+    "cannotRestore": "This cannot be restored now.",
+    "network": "No connection. Check the internet and try again."
+  }
+}
