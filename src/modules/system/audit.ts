@@ -11,13 +11,17 @@ export type AuditEntry = {
     | "logout"
     | "create"
     | "import"
+    | "receive"
+    | "receive.undo"
+    | "order.close"
+    | "move"
     | "update"
     | "password.change"
     | "password.reset"
     | "delete"
     | "restore"
     | "trash.empty";
-  entity: TrashEntity | "settings" | "session" | "trash";
+  entity: TrashEntity | "settings" | "session" | "trash" | "stock";
   entityId?: string;
   label?: string;
   before?: Prisma.InputJsonObject;

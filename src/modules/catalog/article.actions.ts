@@ -212,14 +212,14 @@ export async function saveVariants(articleId: string, raw: VariantInput): Promis
   const rows = parsed.data.map((v) => {
     const sku = v.sku.trim().toUpperCase();
     const barcode = toLatinDigits(v.barcode).trim();
-    const level = toLatinDigits(v.reorderLevel).trim() || "0";
+    const level = toLatinDigits(v.reorderLevel).trim();
     const price = v.salePrice.trim() ? parseMoney(v.salePrice) : null;
     if (!/^[A-Z0-9][A-Z0-9.-]*$/.test(sku)) fields[`${v.id}.sku`] = "skuInvalid";
     // Printable ASCII is what a Code 128 label can hold.
     if (!/^[\x21-\x7e]{4,40}$/.test(barcode)) fields[`${v.id}.barcode`] = "barcodeInvalid";
     if (v.salePrice.trim() && price === null) fields[`${v.id}.salePrice`] = "moneyInvalid";
-    if (!/^\d{1,4}$/.test(level)) fields[`${v.id}.reorderLevel`] = "required";
-    return { id: v.id, sku, barcode, salePrice: price, reorderLevel: Number(level) };
+    if (!/^\d{0,4}$/.test(level)) fields[`${v.id}.reorderLevel`] = "required";
+    return { id: v.id, sku, barcode, salePrice: price, reorderLevel: level ? Number(level) : null };
   });
   for (const name of ["sku", "barcode"] as const) {
     const seen = new Set<string>();
@@ -252,8 +252,8 @@ export async function saveVariants(articleId: string, raw: VariantInput): Promis
 
       const before: Record<string, string> = {};
       const after: Record<string, string> = {};
-      const show = (v: { sku: string; barcode: string; salePrice: { toString(): string } | null; reorderLevel: number }) =>
-        [v.sku, v.barcode, v.salePrice?.toString() ?? "", v.reorderLevel].join(" | ");
+      const show = (v: { sku: string; barcode: string; salePrice: { toString(): string } | null; reorderLevel: number | null }) =>
+        [v.sku, v.barcode, v.salePrice?.toString() ?? "", v.reorderLevel ?? ""].join(" | ");
       const edits = rows.flatMap((r) => {
         const old = own.find((v) => v.id === r.id)!;
         const next = { ...r, salePrice: r.salePrice === null ? null : new Prisma.Decimal(r.salePrice) };

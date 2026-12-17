@@ -10,8 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { parsePairs } from "@/lib/money";
 
-type Item = {
+export type LabelItem = {
   id: string;
+  /** In English, like everything on the label, so every cashier, customer and scanner reads the same thing. */
+  shoeName: string;
+  number: string;
   colour: string;
   labelColour: string;
   hex: string;
@@ -20,19 +23,19 @@ type Item = {
   price: string;
   pairs: number;
 };
-type Shared = { width: number; height: number; shopName: string; shoeName: string; number: string };
+type Shared = { width: number; height: number; shopName: string };
 
 const MAX = 2000;
 
-export function LabelSheet({ items, ...shared }: Shared & { items: Item[] }) {
+export function LabelSheet({ items, ...shared }: Shared & { items: LabelItem[] }) {
   const t = useTranslations("labels");
   const ts = useTranslations("shoe");
-  // One label for every pair in stock.
+  const several = new Set(items.map((i) => i.number)).size > 1;
   const [counts, setCounts] = useState(() => Object.fromEntries(items.map((i) => [i.id, String(i.pairs)])));
   const [perPair, setPerPair] = useState(1);
   const [printing, setPrinting] = useState(false);
 
-  const count = (item: Item) => (parsePairs(counts[item.id]) ?? 0) * perPair;
+  const count = (item: LabelItem) => (parsePairs(counts[item.id]) ?? 0) * perPair;
   const total = items.reduce((sum, item) => sum + count(item), 0);
   const sample = items.find((i) => count(i)) ?? items[0];
 
@@ -62,6 +65,7 @@ export function LabelSheet({ items, ...shared }: Shared & { items: Item[] }) {
             <li key={item.id} className="flex break-inside-avoid items-center gap-2.5 border-t border-line py-1.5">
               <Swatch hex={item.hex} />
               <span className="mr-auto">
+                {several && <span className="block text-sm leading-tight text-muted">{item.shoeName}</span>}
                 {item.colour} <strong className="text-lg tabular-nums">{item.size}</strong>
               </span>
               <input
@@ -106,7 +110,7 @@ export function LabelSheet({ items, ...shared }: Shared & { items: Item[] }) {
 }
 
 /** Drawn in millimetres. Always black on white (PRD UI-11). */
-function Label({ item, width, height, shopName, shoeName, number, zoom }: Shared & { item: Item; zoom: number }) {
+function Label({ item, width, height, shopName, zoom }: Shared & { item: LabelItem; zoom: number }) {
   const t = useTranslations("labels");
   const mm = (value: number) => `${value * zoom}mm`;
   // Text grows with the paper. 25 mm is the normal height.
@@ -120,10 +124,10 @@ function Label({ item, width, height, shopName, shoeName, number, zoom }: Shared
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{shopName}</p>
           <p className="truncate font-bold" style={{ fontSize: text(3) }}>
-            {shoeName}
+            {item.shoeName}
           </p>
           <p className="truncate">
-            {number} {item.labelColour}
+            {item.number} {item.labelColour}
           </p>
           <p className="font-bold" style={{ fontSize: text(3.4) }}>
             {item.price}

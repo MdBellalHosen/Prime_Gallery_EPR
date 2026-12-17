@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { TextField } from "@/components/ui/field";
 import { formatNumber } from "@/lib/format";
+import { formatMoney } from "@/lib/money";
+import { fromPoisha } from "@/modules/purchasing/math";
 import type { ErrorKey } from "@/modules/system/result";
-import { CONFIRM_WORD, TRASH_DAYS, type Plan, type Scope, type TrashEntity } from "@/modules/system/trash-rules";
+import { CONFIRM_WORD, TRASH_DAYS, type Effects as EffectList, type Plan, type Scope, type TrashEntity } from "@/modules/system/trash-rules";
 import { confirmDelete } from "@/modules/system/trash.actions";
 
 type Props = {
@@ -23,6 +25,7 @@ type Props = {
 export function DeleteDialog({ entity, scope, plan, typeWord, onClose, onDeleted }: Props) {
   const t = useTranslations("delete");
   const ts = useTranslations("skip");
+  const tm = useTranslations("method");
   const locale = useLocale();
   const [word, setWord] = useState("");
   const [error, setError] = useState<ErrorKey | null>(null);
@@ -59,7 +62,17 @@ export function DeleteDialog({ entity, scope, plan, typeWord, onClose, onDeleted
         }}
       >
         {count > 0 && <p>{t(single ? "toTrashOne" : "toTrash", { days })}</p>}
-        {plan.pairs > 0 && <p className="font-semibold">{t("stock", { count: plan.pairs })}</p>}
+        <Effects effects={plan.effects} />
+        {plan.linked.length > 0 && (
+          <div>
+            <p className="font-semibold">{t("linked")}</p>
+            <ul className="mt-1 max-h-40 overflow-y-auto">
+              {plan.linked.map(({ label, payment }, i) => (
+                <li key={i}>{payment ? `${label}: ${formatMoney(payment.amount, locale)}, ${tm(payment.method)}` : label}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {plan.skipped.length > 0 && (
           <div className="rounded-control bg-surface-2 p-4">
             <p className="font-semibold">{t("skipped", { count: formatNumber(plan.skipped.length, locale) })}</p>
@@ -95,5 +108,27 @@ export function DeleteDialog({ entity, scope, plan, typeWord, onClose, onDeleted
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** "What will change", before anything is deleted (PRD ADM-04). */
+function Effects({ effects }: { effects: EffectList }) {
+  const t = useTranslations("delete");
+  const locale = useLocale();
+  const money = (poisha: number) => ({ amount: formatMoney(fromPoisha(poisha), locale) });
+  const lines = [
+    effects.stockOut && t("stock", { count: effects.stockOut }),
+    effects.stockIn && t("stockIn", { count: effects.stockIn }),
+    effects.dueDown && t("dueDown", money(effects.dueDown)),
+    effects.dueUp && t("dueUp", money(effects.dueUp)),
+    effects.writtenOff && t("writtenOff", money(effects.writtenOff)),
+  ].filter(Boolean);
+  if (!lines.length) return null;
+  return (
+    <ul className="font-semibold">
+      {lines.map((line) => (
+        <li key={String(line)}>{line}</li>
+      ))}
+    </ul>
   );
 }

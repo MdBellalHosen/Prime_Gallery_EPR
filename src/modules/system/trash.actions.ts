@@ -3,11 +3,12 @@
 import { verifyPassword } from "better-auth/crypto";
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, type Tx } from "@/lib/db";
 import { assertAdminLeft, LastAdminError, lockAdmins } from "@/modules/access/admins";
 import { clearAttempts, registerAttempt } from "@/modules/access/login-limit";
 import { can } from "@/modules/access/permissions";
 import { getActor, requestInfo, type Actor } from "@/modules/access/session";
+import { NotEnoughPairsError } from "@/modules/inventory/stock";
 import { removePhotoFiles } from "@/modules/catalog/photo-files";
 import { writeAudit } from "./audit";
 import { fail, type Result } from "./result";
@@ -37,6 +38,9 @@ async function authorize(rawEntity: string, rawScope: Scope) {
   if (!single && !can(actor, "bulk.delete")) return null;
   return { actor, entity: entity.data, scope: scope.data };
 }
+
+/** Deleting many purchases also books their stock and dues. */
+const LONG = { timeout: 60_000 };
 
 const needsWord = (scope: Scope, plan: Plan) => "all" in scope || plan.remove.length > TYPE_TO_CONFIRM_ABOVE;
 
@@ -73,26 +77,27 @@ export async function confirmDelete(
         entity,
         entityId: plan.remove.length === 1 ? plan.remove[0].id : undefined,
         label: plan.remove.length === 1 ? plan.remove[0].label : undefined,
-        after: { count: plan.remove.length, ...(plan.pairs && { pairs: plan.pairs }), names: plan.remove.map((r) => r.label) },
+        after: { count: plan.remove.length, ...(plan.effects.stockOut && { pairs: plan.effects.stockOut }), names: plan.remove.map((r) => r.label) },
       });
       return { ok: true, batchId: batch.id, count: plan.remove.length };
-    });
+    }, LONG);
     if (result.ok) refresh();
     return result;
   } catch (e) {
     if (e instanceof LastAdminError) return fail("lastAdmin");
+    if (e instanceof NotEnoughPairsError) return fail("pairsGone");
     throw e;
   }
 }
 
 async function restore(actor: Actor, only: { batchId: string; rowId?: string }): Promise<Result<{ count: number }>> {
   const request = await requestInfo();
-  const result = await db.$transaction(async (tx): Promise<Result<{ count: number }>> => {
+  const work = async (tx: Tx): Promise<Result<{ count: number }>> => {
     const [batch] = await listTrash(tx, actor, only);
     if (!batch) return fail("notFound");
     // Without the Trash permission you can still undo your own delete.
     if (batch.actorId !== actor.id && !can(actor, "bulk.delete")) return fail("notAllowed");
-    const rows = await restoreRows(tx, batch);
+    const rows = await restoreRows(tx, actor, batch);
     if (!rows.length) return fail("cannotRestore");
     await writeAudit(tx, actor, request, {
       action: "restore",
@@ -102,9 +107,15 @@ async function restore(actor: Actor, only: { batchId: string; rowId?: string }):
       after: { count: rows.length, names: rows.map((r) => r.label) },
     });
     return { ok: true, count: rows.length };
-  });
-  if (result.ok) refresh();
-  return result;
+  };
+  try {
+    const result = await db.$transaction(work, LONG);
+    if (result.ok) refresh();
+    return result;
+  } catch (e) {
+    if (e instanceof NotEnoughPairsError) return fail("pairsGone");
+    throw e;
+  }
 }
 
 /** Restores one row, or everything that was deleted together. */

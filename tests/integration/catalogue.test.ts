@@ -136,11 +136,11 @@ describe.skipIf(!hasDatabase)("shoes", () => {
     const all = { all: true, q: "" } as const;
     expect((await planDelete(db, keeper, "article", all)).skipped[0].reason).toBe("hasStock");
     const plan = await planDelete(db, owner, "article", all);
-    expect([plan.remove.length, plan.pairs]).toEqual([1, 42]);
+    expect([plan.remove.length, plan.effects.stockOut]).toEqual([1, 42]);
     await moveToTrash(db, owner, "article", plan.remove);
     expect(await db.article.count({ where: articleWhere("") })).toBe(0);
     await expect(add(p, 1, { number: article.number })).rejects.toMatchObject({ key: "inTrash" });
-    await restoreRows(db, (await listTrash(db, owner))[0]);
+    await restoreRows(db, owner, (await listTrash(db, owner))[0]);
     expect(await db.article.count({ where: articleWhere("") })).toBe(1);
     expect(await pairs()).toBe(42);
   });
@@ -175,7 +175,7 @@ describe.skipIf(!hasDatabase)("shoe lists in Trash", () => {
     // One sub-category brings its main category back.
     await moveToTrash(db, owner, "category", together.remove);
     const [batch] = await listTrash(db, owner, { rowId: men.children[0].id });
-    await restoreRows(db, batch);
+    await restoreRows(db, owner, batch);
     expect(await db.category.count({ where: { deletedAt: null, OR: [{ id: men.id }, { parentId: men.id }] } })).toBe(2);
   });
 

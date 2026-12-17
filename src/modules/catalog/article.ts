@@ -5,7 +5,7 @@ import { GENDER_LETTER, type Gender } from "./list-kinds";
 
 export class ArticleError extends Error {
   constructor(
-    readonly key: "alreadyUsed" | "inTrash" | "sizeHasStock" | "notFound",
+    readonly key: "alreadyUsed" | "inTrash" | "sizeHasStock" | "sizeBought" | "notFound",
     readonly field?: string,
   ) {
     super(key);
@@ -60,29 +60,23 @@ async function claimNumber(tx: Tx, number: string, id?: string) {
   if (taken && taken.id !== id) throw new ArticleError(taken.deletedAt ? "inTrash" : "alreadyUsed", "number");
 }
 
-/** Creates missing variants for every colour × size, each with its own SKU and barcode. */
-async function addVariants(tx: Tx, articleId: string, number: string, colourIds: string[], sizeIds: string[]) {
-  const [colours, sizes, links] = await Promise.all([
-    tx.colour.findMany({ where: { id: { in: colourIds } } }),
-    tx.size.findMany({ where: { id: { in: sizeIds } } }),
-    tx.articleColour.findMany({ where: { articleId }, include: { variants: { select: { sizeId: true } } } }),
-  ]);
-  const missing = colourIds.flatMap((colourId) => {
-    const link = links.find((l) => l.colourId === colourId)!;
-    return sizeIds
-      .filter((sizeId) => !link.variants.some((v) => v.sizeId === sizeId))
-      .map((sizeId) => ({ articleColourId: link.id, sizeId, colourId }));
+/** Creates the variants that are still missing, each with its own SKU and barcode. The colours must be on the shoe. */
+export async function addVariants(tx: Tx, articleId: string, cells: { colourId: string; sizeId: string }[]) {
+  // Two people adding the same size wait for each other here.
+  await tx.$queryRaw`SELECT id FROM articles WHERE id = ${articleId} FOR UPDATE`;
+  const article = await tx.article.findUnique({
+    where: { id: articleId },
+    select: { number: true, sizeChart: { select: { sizes: true } }, colours: { include: { colour: true, variants: { select: { sizeId: true } } } } },
+  });
+  const missing = cells.flatMap(({ colourId, sizeId }) => {
+    const link = article?.colours.find((l) => l.colourId === colourId);
+    const size = article?.sizeChart.sizes.find((s) => s.id === sizeId);
+    if (!article || !link || !size || link.variants.some((v) => v.sizeId === sizeId)) return [];
+    return [{ articleColourId: link.id, sizeId, sku: makeSku(article.number, link.colour.code, size.label) }];
   });
   if (!missing.length) return;
   const barcodes = await next(tx, "barcode_seq", missing.length);
-  await tx.variant.createMany({
-    data: missing.map(({ articleColourId, sizeId, colourId }, i) => ({
-      articleColourId,
-      sizeId,
-      sku: makeSku(number, colours.find((c) => c.id === colourId)!.code, sizes.find((s) => s.id === sizeId)!.label),
-      barcode: barcodes[i],
-    })),
-  });
+  await tx.variant.createMany({ data: missing.map((v, i) => ({ ...v, barcode: barcodes[i] })) });
 }
 
 async function applyStock(tx: Tx, actor: { id: string; name: string }, articleId: string, cells: Cell[]) {
@@ -110,7 +104,7 @@ export async function createArticle(tx: Tx, actor: { id: string; name: string },
   const article = await tx.article.create({
     data: { ...data, number, colours: { create: colourIds.map((colourId, sort) => ({ colourId, sort })) } },
   });
-  await addVariants(tx, article.id, number, colourIds, unique(cells.map((c) => c.sizeId)));
+  await addVariants(tx, article.id, cells);
   await applyStock(tx, actor, article.id, cells);
   return article;
 }
@@ -143,6 +137,8 @@ export async function updateArticle(
     );
     // A size with pairs on the shelf cannot simply disappear.
     if (going.some((v) => v.balances.some((b) => b.pairs !== 0))) throw new ArticleError("sizeHasStock");
+    // Its purchase and its stock movements must stay readable.
+    if (await tx.purchaseLine.count({ where: { variantId: { in: going.map((v) => v.id) } } })) throw new ArticleError("sizeBought");
     await tx.variant.deleteMany({ where: { id: { in: going.map((v) => v.id) } } });
     const goneColours = old.colours.filter((c) => !colourIds.includes(c.colourId));
     removedFiles.push(...goneColours.flatMap((c) => c.images.map((i) => i.key)));
@@ -166,7 +162,7 @@ export async function updateArticle(
 
   let stockChanges = 0;
   if (cells) {
-    await addVariants(tx, id, number, unique(cells.map((c) => c.colourId)), unique(cells.map((c) => c.sizeId)));
+    await addVariants(tx, id, cells);
     stockChanges = await applyStock(tx, actor, id, cells);
   }
   return { old, article, stockChanges, removedFiles };

@@ -9,7 +9,12 @@ export async function reset() {
   const [{ name }] = await db.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
   if (!name.endsWith("test")) throw new Error(`Refusing to empty "${name}"`);
   await db.loginAttempt.deleteMany();
+  await db.purchase.deleteMany();
+  await db.supplierPayment.deleteMany();
+  await db.supplier.deleteMany();
+  await db.sizeRun.deleteMany();
   await db.article.deleteMany();
+  await db.location.deleteMany();
   await db.category.deleteMany();
   await db.brand.deleteMany();
   await db.colour.deleteMany();
@@ -18,6 +23,8 @@ export async function reset() {
   await db.user.deleteMany();
   await db.role.deleteMany();
   await db.deleteBatch.deleteMany();
+  await db.$executeRaw`ALTER SEQUENCE purchase_number_seq RESTART`;
+  await db.$executeRaw`ALTER SEQUENCE supplier_return_number_seq RESTART`;
 }
 
 export async function makeRole(nameEn: string, permissions: Permission[] | "admin") {

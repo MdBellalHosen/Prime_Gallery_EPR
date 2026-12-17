@@ -10,6 +10,8 @@ import { saveVariants } from "@/modules/catalog/article.actions";
 import type { ErrorKey } from "@/modules/system/result";
 
 type Row = {
+  /** The low-stock number of the category, used while its own box is empty. */
+  level: number;
   id: string;
   colour: string;
   hex: string;
@@ -110,6 +112,7 @@ export function CodesForm({ articleId, rows }: { articleId: string; rows: Row[] 
                         defaultValue={r[name]}
                         error={fields[`${r.id}.${name}`]}
                         aria-label={t("fieldOf", { field: title[name], colour: r.colour, size: r.size })}
+                        placeholder={name === "reorderLevel" ? formatNumber(r.level, locale) : undefined}
                         className={width}
                         // A scanner presses Enter after the code. That must not save the form.
                         onKeyDown={(e) => {

@@ -6,6 +6,7 @@ export const LISTS = {
   brands: "brand",
   colours: "colour",
   sizes: "sizeChart",
+  cartons: "sizeRun",
   materials: "material",
   soles: "sole",
   occasions: "occasion",
